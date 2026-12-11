@@ -1,0 +1,93 @@
+name: Android APK
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    env:
+      # Public proxy URL (not a secret). Repo Settings > Secrets and variables > Actions > Variables.
+      EXPO_PUBLIC_SOLSEEK_API_URL: ${{ vars.SOLSEEK_API_URL }}
+      HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The untouched template (step A5: test connect + sign with Fake Wallet) builds without a proxy.
+      # Once SolSeek is installed (src/features/scout exists) the proxy URL is mandatory.
+      - name: Refuse to build SolSeek without the proxy URL
+        run: |
+          if [ -d src/features/scout ]; then
+            test -n "$EXPO_PUBLIC_SOLSEEK_API_URL" || (echo "Set repo variable SOLSEEK_API_URL" && exit 1)
+          else
+            echo "Template-only build (SolSeek not installed yet): no proxy URL needed."
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - run: npm ci
+
+      - name: Type check (report only, never blocks the APK)
+        continue-on-error: true
+        run: npx tsc --noEmit
+
+      - name: Secret scan (no CoinGecko key may ship)
+        run: "! grep -rEn 'CG-[A-Za-z0-9]{20,}|x-cg-pro-api-key' src modules app.json 2>/dev/null"
+
+      - name: Prebuild Android project
+        run: npx expo prebuild -p android --no-install --clean
+
+      # arm64 for real phones (Seeker included) + x86_64 so judges can run it on an emulator.
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,x86_64
+
+      - name: Collect APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk solseek-unsigned-key.apk
+
+      # Optional: sign with your permanent release key (required for the dApp Store, not for judging).
+      # Secrets: ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+      - name: Sign with release keystore
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KS_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          "$BT/zipalign" -p -f 4 solseek-unsigned-key.apk aligned.apk
+          "$BT/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-pass env:KS_PASS --key-pass env:KEY_PASS --ks-key-alias "$KS_ALIAS" --out solseek-unsigned-key.apk aligned.apk
+          rm -f "$RUNNER_TEMP/release.jks" aligned.apk
+
+      - name: Show signing certificate
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$BT/apksigner" verify --print-certs solseek-unsigned-key.apk
+          mv solseek-unsigned-key.apk solseek-${{ github.ref_name }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: solseek-apk
+          path: solseek-*.apk
+
+      - name: Attach to GitHub Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: solseek-*.apk
+          generate_release_notes: true
