@@ -1,0 +1,17 @@
+// Same shape as `npx create-expo-module@latest --local` generates on current SDKs.
+// If Gradle complains, regenerate the module with that command and keep ONLY its build.gradle.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.shareintent'
+version = '0.1.0'
+
+android {
+  namespace "expo.modules.shareintent"
+  defaultConfig {
+    versionCode 1
+    versionName "0.1.0"
+  }
+}

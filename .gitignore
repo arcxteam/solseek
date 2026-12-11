@@ -41,3 +41,8 @@ app-example
 # generated native folders
 /ios
 /android
+
+# SolSeek
+.env
+worker/node_modules
+worker/.wrangler

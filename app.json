@@ -2,13 +2,14 @@
   "expo": {
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "monochromeImage": "./assets/images/adaptive-icon-monochrome.png",
+        "backgroundColor": "#0A0614"
       },
-      "blockedPermissions": ["android.permission.SYSTEM_ALERT_WINDOW"],
-      "package": "com.anonymous.solseek",
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
+      "package": "fun.solseek.app",
       "predictiveBackGestureEnabled": false
     },
     "experiments": {
@@ -19,7 +20,7 @@
     "ios": {
       "icon": "./assets/expo.icon"
     },
-    "name": "Solseek",
+    "name": "SolSeek",
     "orientation": "portrait",
     "plugins": [
       [
@@ -35,17 +36,55 @@
         {
           "android": {
             "image": "./assets/images/splash-icon.png",
-            "imageWidth": 76
+            "imageWidth": 200
           },
-          "backgroundColor": "#208AEF"
+          "backgroundColor": "#0A0614",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200
         }
       ],
       "expo-status-bar",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "SolSeek uses the camera to scan token QR codes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#B8FF2C"
+        }
+      ],
+      "expo-background-task",
+      "./plugins/with-share-intent",
+      [
+        "react-native-android-widget",
+        {
+          "widgets": [
+            {
+              "name": "Watchlist",
+              "label": "SolSeek Watchlist",
+              "description": "Watched tokens with live prices and rug alarms",
+              "minWidth": "250dp",
+              "minHeight": "110dp",
+              "targetCellWidth": 4,
+              "targetCellHeight": 2,
+              "previewImage": "./assets/widget-preview/watchlist.png",
+              "updatePeriodMillis": 1800000
+            }
+          ]
+        }
+      ],
+      "expo-sharing"
     ],
     "scheme": "solseek",
     "slug": "solseek",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "dark",
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"

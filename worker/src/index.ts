@@ -1,0 +1,145 @@
+import { getQuotes, getReport, resolveAddress } from './coingecko'
+import { BASE58, type Env, HttpError, json, SOL_MINT } from './env'
+import { cryptoMarkets, type CryptoList, liveCoins, solanaStocks } from './markets'
+import { issueNonce, verifySeeker, verifySession } from './siws'
+import { streamRelay } from './stream'
+
+const JUP = 'https://api.jup.ag/swap/v2'
+
+export default {
+  async fetch(req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url)
+    const path = url.pathname
+    try {
+      if (req.method === 'GET' && path === '/health') return json({ ok: true })
+
+      // --- Live data: WebSocket relay, animated coins, tokenized stocks --------------
+      if (path === '/v1/stream') return streamRelay(req, env)
+      if (req.method === 'GET' && path === '/v1/live/coins') return cached(req, ctx, 60, async () => json({ coins: await liveCoins(env) }))
+      if (req.method === 'GET' && path === '/v1/markets/crypto') {
+        const l = url.searchParams.get('list') ?? 'majors'
+        const list: CryptoList = l === 'trending' || l === 'new' ? l : 'majors'
+        return cached(req, ctx, list === 'new' ? 15 : 30, async () => json({ list, rows: await cryptoMarkets(env, list) }))
+      }
+      if (req.method === 'GET' && path === '/v1/stocks') return cached(req, ctx, 120, async () => json({ assets: await solanaStocks(env) }))
+
+      // --- CoinGecko-backed routes -------------------------------------------------
+      if (req.method === 'GET' && path === '/v1/resolve') {
+        const q = (url.searchParams.get('q') ?? '').trim()
+        if (!BASE58.test(q)) throw new HttpError(400, 'not_a_solana_address')
+        const r = await resolveAddress(env, q)
+        return r ? json(r) : json({ error: 'not_found' }, 404)
+      }
+
+      const report = path.match(/^\/v1\/token\/([1-9A-HJ-NP-Za-km-z]{32,44})\/report$/)
+      if (req.method === 'GET' && report) {
+        const deep = url.searchParams.get('deep') === '1'
+        if (deep && !(await verifySession(req, env))?.seeker) return json({ error: 'seeker_required' }, 403)
+        return cached(req, ctx, 20, async () => json(await getReport(env, report[1], deep)))
+      }
+
+      if (req.method === 'POST' && path === '/v1/quotes') {
+        const body = (await req.json().catch(() => ({}))) as { addresses?: unknown }
+        const list = Array.isArray(body.addresses) ? body.addresses.filter((a): a is string => typeof a === 'string' && BASE58.test(a)) : []
+        if (list.length > 30) throw new HttpError(400, 'max_30_addresses')
+        return json({ quotes: await getQuotes(env, [...new Set(list)]) })
+      }
+
+      // --- Wallet balance via server-side mainnet RPC (keeps RPC key out of the APK) ---
+      const bal = path.match(/^\/v1\/wallet\/([1-9A-HJ-NP-Za-km-z]{32,44})\/balance$/)
+      if (req.method === 'GET' && bal) {
+        const mint = url.searchParams.get('mint') ?? SOL_MINT
+        if (!BASE58.test(mint)) throw new HttpError(400, 'bad_mint')
+        return json(await walletBalance(env, bal[1], mint))
+      }
+
+      // --- Jupiter swap proxy --------------------------------------------------------
+      if (req.method === 'GET' && path === '/v1/swap/order') {
+        const p = url.searchParams
+        const inputMint = p.get('inputMint') ?? ''
+        const outputMint = p.get('outputMint') ?? ''
+        const amount = p.get('amount') ?? ''
+        const taker = p.get('taker') ?? ''
+        // taker is optional: without it Jupiter returns a quote only (no transaction), used for the preview.
+        if (![inputMint, outputMint].every((v) => BASE58.test(v)) || (taker && !BASE58.test(taker)) || !/^\d{1,20}$/.test(amount)) {
+          throw new HttpError(400, 'bad_order_params')
+        }
+        const q = new URLSearchParams({ inputMint, outputMint, amount, ...(taker ? { taker } : {}) })
+        return passthrough(await fetch(`${JUP}/order?${q}`, { headers: jupHeaders(env) }))
+      }
+
+      if (req.method === 'POST' && path === '/v1/swap/execute') {
+        const body = (await req.json().catch(() => ({}))) as { signedTransaction?: unknown; requestId?: unknown }
+        if (typeof body.signedTransaction !== 'string' || typeof body.requestId !== 'string') throw new HttpError(400, 'bad_execute_body')
+        return passthrough(
+          await fetch(`${JUP}/execute`, {
+            method: 'POST',
+            headers: { ...jupHeaders(env), 'content-type': 'application/json' },
+            body: JSON.stringify({ signedTransaction: body.signedTransaction, requestId: body.requestId }),
+          }),
+        )
+      }
+
+      // --- Seeker Genesis Token verification (SIWS) -----------------------------------
+      if (req.method === 'POST' && path === '/v1/siws/nonce') return json(await issueNonce(env))
+      if (req.method === 'POST' && path === '/v1/siws/verify') return json(await verifySeeker(env, await req.json()))
+
+      return json({ error: 'not_found' }, 404)
+    } catch (e) {
+      if (e instanceof HttpError) return json({ error: e.message }, e.status)
+      console.error(e)
+      return json({ error: 'internal_error' }, 500)
+    }
+  },
+} satisfies ExportedHandler<Env>
+
+function jupHeaders(env: Env): Record<string, string> {
+  return env.JUPITER_API_KEY ? { 'x-api-key': env.JUPITER_API_KEY } : {}
+}
+
+async function passthrough(res: Response) {
+  return new Response(await res.text(), { status: res.status, headers: { 'content-type': 'application/json' } })
+}
+
+/** Edge cache for public, non-user-specific GETs. Auth header is not part of the key, so only call after auth checks. */
+async function cached(req: Request, ctx: ExecutionContext, ttl: number, make: () => Promise<Response>) {
+  const cache = caches.default
+  const key = new Request(new URL(req.url).toString(), { method: 'GET' })
+  const hit = await cache.match(key)
+  if (hit) return hit
+  const res = await make()
+  if (res.ok) {
+    const copy = new Response(res.clone().body, res)
+    copy.headers.set('cache-control', `public, max-age=${ttl}`)
+    ctx.waitUntil(cache.put(key, copy))
+  }
+  return res
+}
+
+async function rpc(env: Env, method: string, params: unknown[]) {
+  const res = await fetch(env.SOLANA_MAINNET_RPC_URL, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  })
+  const j = (await res.json()) as { result?: any; error?: unknown }
+  if (!res.ok || j.error) throw new HttpError(502, 'rpc_error')
+  return j.result
+}
+
+async function walletBalance(env: Env, owner: string, mint: string) {
+  if (mint === SOL_MINT) {
+    const r = await rpc(env, 'getBalance', [owner, { commitment: 'confirmed' }])
+    return { mint, raw: String(r.value), decimals: 9 }
+  }
+  const r = await rpc(env, 'getTokenAccountsByOwner', [owner, { mint }, { encoding: 'jsonParsed', commitment: 'confirmed' }])
+  let raw = 0n
+  let decimals = 0
+  for (const acc of r.value ?? []) {
+    const ta = acc.account?.data?.parsed?.info?.tokenAmount
+    if (!ta) continue
+    raw += BigInt(ta.amount)
+    decimals = ta.decimals
+  }
+  return { mint, raw: raw.toString(), decimals }
+}

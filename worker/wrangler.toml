@@ -1,0 +1,27 @@
+name = "solseek-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+routes = [
+  { pattern = "solseek-api.greyscope.xyz", custom_domain = true },
+]
+
+# Create with: npx wrangler kv namespace create NONCES  -> paste the id below
+[[kv_namespaces]]
+binding = "NONCES"
+id = "e71da2f6b40a40599247270a10690a0d"
+
+[vars]
+# Domain shown in the Sign-In-With-Solana prompt. Use your workers.dev host.
+APP_DOMAIN = "solseek-api.greyscope.xyz"
+# Comma-separated wallet addresses treated as Seeker owners in DEVELOPMENT ONLY
+# (lets you demo Seeker mode without a Seeker). Leave empty for the judged build
+# or disclose it clearly in the README/video.
+SGT_DEV_ALLOWLIST = ""
+
+# Secrets (never in this file, never in git):
+#   npx wrangler secret put COINGECKO_API_KEY
+#   npx wrangler secret put SOLANA_MAINNET_RPC_URL
+#   npx wrangler secret put SESSION_SECRET
+#   npx wrangler secret put JUPITER_API_KEY      (optional, raises Jupiter rate limit)

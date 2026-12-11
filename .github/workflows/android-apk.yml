@@ -16,7 +16,7 @@ jobs:
       EXPO_PUBLIC_SOLSEEK_API_URL: ${{ vars.SOLSEEK_API_URL }}
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       # The untouched template (step A5: test connect + sign with Fake Wallet) builds without a proxy.
       # Once SolSeek is installed (src/features/scout exists) the proxy URL is mandatory.
@@ -28,15 +28,16 @@ jobs:
             echo "Template-only build (SolSeek not installed yet): no proxy URL needed."
           fi
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
 
       - run: npm ci
 
