@@ -5,6 +5,8 @@ export interface Env {
   JUPITER_API_KEY?: string
   APP_DOMAIN: string
   SGT_DEV_ALLOWLIST?: string
+  /** SHA-256 signing-cert fingerprint(s) of the APK, comma-separated (AB:CD:…). Set as a secret so deploys keep it. */
+  ASSETLINKS_SHA256?: string
   NONCES: KVNamespace
 }
 

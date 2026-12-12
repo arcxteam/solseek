@@ -1,14 +1,13 @@
 # SolSeek
 
-**Check before you ape.** A native Android app for Seeker that scans any Solana token or tokenized stock, explains its rug risk in plain
-language, lets you trade it in one wallet tap, and buzzes your phone before it rugs.
+**Verdict before you ape.** A native Android app for Seeker that scans any Solana token or tokenized stock, explains its rug risk in plain language, lets you trade it in one wallet tap, and buzzes your phone before it rugs.
 
 ![SolSeek](docs/store/banner-1200x600.png)
 
 📱 **APK:** [latest release](../../releases/latest) · 🎬 **Demo (3 min):** <VIDEO_LINK> · 🛰️ **API proxy:** Cloudflare Worker in `/worker`
 
 ## What is SolSeek?
-SolSeek is a pocket risk scanner for Solana. Point it at a token (scan a QR, paste a pump.fun / DexScreener link, or select an address
+SolSeek is a pocket Solana verdict scanner before you ape. Point it at a token (scan a QR, paste a pump.fun / DexScreener link, or select an address
 in Telegram or X and tap **"Seek token"**) and in a few seconds you get a 0–100 risk verdict with the reasons written as short
 sentences: *"Supply can still be minted"*, *"Top 10 wallets hold 68%"*, *"Heavy selling in the last hour"*. Every number comes from
 CoinGecko and GeckoTerminal onchain data.

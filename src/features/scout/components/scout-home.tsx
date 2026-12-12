@@ -19,10 +19,10 @@ import { useRecentScans, useWatchlist } from '../watchlist'
 import { useRefreshOnFocus } from '../use-refresh-on-focus'
 import { walletError } from '../wallet-errors'
 import { AttributionFooter } from './attribution'
+import { RugRadar } from './rug-radar'
 import { toast } from './toast'
 import { WalletSheet } from './wallet-sheet'
 import { GradientButton } from './buttons'
-import { PortfolioCard } from './portfolio-card'
 import { Badge, Card, CardTitle, ToggleRow } from './ui'
 
 /** Recent scans shown before "Tap for more". Collapses again every time you come back to Seek. */
@@ -129,8 +129,8 @@ export function ScoutHome() {
         </Pressable>
       </View>
 
-      <Text style={s.h1}>
-        Check <Text style={{ color: C.lime }}>before</Text> you ape.
+      <Text style={s.h1} numberOfLines={1} adjustsFontSizeToFit>
+        Verdict <Text style={{ color: C.lime }}>before</Text> you ape.
       </Text>
       <Text style={s.tag}>Scan any Solana token. Plain-language risk verdict in seconds.</Text>
 
@@ -213,8 +213,8 @@ export function ScoutHome() {
         </Pressable>
       </LinearGradient>
 
-      {/* Portfolio of the connected wallet */}
-      <PortfolioCard />
+      {/* Rug Radar: newest Solana pools, already judged (portfolio moved to its own tab) */}
+      <RugRadar />
 
       {/* Watchlist preview */}
       {watch.length > 0 && (

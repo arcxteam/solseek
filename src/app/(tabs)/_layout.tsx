@@ -12,13 +12,13 @@ import { C } from '@/features/scout/theme'
 
 type IconName = keyof typeof Ionicons.glyphMap
 
-/** Seek · Wallet · Markets (center) · Tools · Settings. Wallet / Tools / Settings are the template's own screens. */
+/** Seek · Wallet · Markets (center) · Portfolio · Settings. Wallet (incl. the template's Wallet actions) and Settings are template screens. */
 const TABS: { name: string; title: string; on: IconName; off: IconName; hint: string }[] = [
   { name: 'index', title: 'Seek', on: 'scan', off: 'scan-outline', hint: 'Scan or paste any Solana token' },
-  { name: 'wallet', title: 'Wallet', on: 'wallet', off: 'wallet-outline', hint: 'Balance, activity and .skr name' },
+  { name: 'wallet', title: 'Wallet', on: 'wallet', off: 'wallet-outline', hint: 'Balance, activity and wallet actions' },
   { name: 'markets', title: 'Markets', on: 'trending-up', off: 'trending-up-outline', hint: 'Crypto, stocks, ETFs and gold' },
-  { name: 'tools', title: 'Tools', on: 'construct', off: 'construct-outline', hint: 'Sign messages and test transactions' },
-  { name: 'settings', title: 'Settings', on: 'settings', off: 'settings-outline', hint: 'Network, RPC and theme' },
+  { name: 'portfolio', title: 'Portfolio', on: 'pie-chart', off: 'pie-chart-outline', hint: 'Your tokens, value and PnL' },
+  { name: 'settings', title: 'Settings', on: 'settings', off: 'settings-outline', hint: 'Network and app info' },
 ]
 
 /** Lime pill behind the active icon: springs in, with a soft glow. */

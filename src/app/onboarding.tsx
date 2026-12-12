@@ -23,7 +23,7 @@ const LOGO = require('../../assets/images/logo.png')
 const SLIDE_MS = 4200
 
 const SLIDES: { icon: keyof typeof Ionicons.glyphMap; colors: Gradient; fg: string; title: string; body: string }[] = [
-  { icon: 'scan', colors: G.lime, fg: C.onLime, title: 'Check before you ape', body: 'Scan a QR, share a link, or select any address in Telegram and tap "Seek token". A plain-language risk verdict in seconds.' },
+  { icon: 'scan', colors: G.lime, fg: C.onLime, title: 'Verdict before you ape', body: 'Scan a QR, share a link, or select any address in Telegram and tap "Seek token". A plain-language risk verdict in seconds.' },
   { icon: 'trending-up', colors: G.blue, fg: '#fff', title: 'Stocks next to your crypto', body: 'NVIDIA, Tesla, S&P 500 and gold as Solana tokens. See each one against its real price and its liquidity before you buy.' },
   { icon: 'notifications', colors: G.purple, fg: '#fff', title: 'A rug alarm in your pocket', body: 'Watch tokens. When liquidity drains or a target hits, your phone buzzes and one tap opens Sell.' },
   { icon: 'phone-portrait', colors: G.brand, fg: '#fff', title: 'Built for Seeker', body: 'Sign in with your wallet. Seeker Genesis Token holders unlock deep scans, .skr names and SKR perks.' },

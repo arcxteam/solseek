@@ -8,6 +8,7 @@ import { AppProviders } from '@/features/core/data-access/app-providers'
 import { ToastHost } from '@/features/scout/components/toast'
 import { useAlertLoop } from '@/features/scout/use-alert-loop'
 import { useShareIntent } from '@/features/scout/use-share-intent'
+import { usePortfolioSync } from '@/features/scout/use-portfolio-sync'
 import { useSessionFollowsWallet } from '@/features/scout/use-seeker'
 
 // SolSeek is dark-only: force Uniwind/HeroUI into the dark theme before the first render.
@@ -38,8 +39,8 @@ export default function RootLayout() {
         <Stack.Screen name="check" options={{ title: 'Checking token' }} />
         <Stack.Screen name="token/[address]" options={{ title: 'Token' }} />
         <Stack.Screen name="watchlist" options={{ title: 'Watchlist' }} />
-        <Stack.Screen name="portfolio" options={{ title: 'Portfolio' }} />
         <Stack.Screen name="activity" options={{ headerShown: false, animation: 'none' }} />
+        <Stack.Screen name="tools" options={{ headerShown: false, animation: 'none' }} />
         <Stack.Screen name="+not-found" options={{ title: 'Not found' }} />
       </Stack>
       <ToastHost />
@@ -52,6 +53,7 @@ function ScoutBoot() {
   useAlertLoop()
   useShareIntent()
   useSessionFollowsWallet()
+  usePortfolioSync() // widget portfolio line, now that the Home card is gone
   // React Query on Android: treat "app back in the foreground" as focus, so every visible query refetches.
   useEffect(() => {
     const sub = AppState.addEventListener('change', (s) => focusManager.setFocused(s === 'active'))

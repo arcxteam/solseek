@@ -3,6 +3,8 @@ import { BASE58, type Env, HttpError, json, SOL_MINT } from './env'
 import { cryptoMarkets, type CryptoList, liveCoins, solanaStocks } from './markets'
 import { getPortfolio } from './portfolio'
 import { rpcCall, rpcHealth } from './rpc'
+import { iconBytes } from './icon'
+import { rugRadar } from './radar'
 import { sharePage } from './share-page'
 import { issueNonce, verifySeeker, verifySession } from './siws'
 import { streamRelay } from './stream'
@@ -15,6 +17,19 @@ export default {
     const path = url.pathname
     try {
       if (req.method === 'GET' && path === '/') return json({ name: 'SolSeek API', ok: true, app: 'https://github.com/arcxteam/solseek' })
+      // App identity for wallet pop-ups: icon + Digital Asset Links (domain ↔ APK fun.solseek.app)
+      if (req.method === 'GET' && (path === '/icon.png' || path === '/favicon.ico')) {
+        return new Response(iconBytes(), { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } })
+      }
+      if (req.method === 'GET' && path === '/.well-known/assetlinks.json') {
+        const prints = (env.ASSETLINKS_SHA256 ?? '').split(',').map((x) => x.trim().toUpperCase()).filter((x) => /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(x))
+        const body = prints.length
+          ? [{ relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: 'fun.solseek.app', sha256_cert_fingerprints: prints } }]
+          : []
+        return json(body, 200, { 'cache-control': 'public, max-age=3600' })
+      }
+      if (req.method === 'GET' && path === '/v1/radar') return cached(req, ctx, 120, async () => json(await rugRadar(env)))
+
       if (req.method === 'GET' && path === '/health') {
         return json(url.searchParams.get('rpc') === '1' ? { ok: true, rpc: await rpcHealth(env) } : { ok: true })
       }

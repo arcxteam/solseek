@@ -29,7 +29,10 @@ export function SettingsFeatureEntry() {
           </Pressable>
         </Link>
       </View>
-      <Text className="w-full py-3 text-center text-muted">{`${appName} v${appVersion}`}</Text>
+      <View className="w-full py-3">
+        <Text className="text-center text-muted">{`${appName} v${appVersion}`}</Text>
+        <Text className="text-center text-xs text-muted">© 2026 Greyscope Labs. All rights reserved.</Text>
+      </View>
     </ShellUiPage>
   )
 }

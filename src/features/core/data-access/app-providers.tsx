@@ -10,7 +10,7 @@ import { ClusterProvider, useAppCluster } from '@/features/cluster/data-access/c
 import { createClusterProps } from '@/features/cluster/data-access/create-cluster-props'
 import { ShellUiThemeStatusBar } from '@/features/shell/ui/shell-ui-theme-status-bar'
 
-const identity: AppIdentity = { name: 'SolSeek', uri: process.env.EXPO_PUBLIC_SOLSEEK_API_URL || 'https://solseek.app' }
+const identity: AppIdentity = { name: 'SolSeek', uri: process.env.EXPO_PUBLIC_SOLSEEK_API_URL || 'https://solseek.app', icon: '/icon.png' }
 const queryClient = new QueryClient()
 const clusterConfig = createClusterProps()
 

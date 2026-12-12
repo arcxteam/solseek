@@ -44,6 +44,15 @@ export default function WalletLayout() {
           title: 'Activity',
         }}
       />
+      <Stack.Screen
+        name="wallet-actions"
+        options={{
+          headerTitle: () => (
+            <ShellUiHeaderTitle foregroundColor={foregroundColor} icon="wallet-outline" tintColor={tintColor} title="Wallet actions" />
+          ),
+          title: 'Wallet actions',
+        }}
+      />
     </Stack>
   )
 }

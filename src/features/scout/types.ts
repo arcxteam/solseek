@@ -176,3 +176,22 @@ export interface Portfolio {
   hidden: number
   updatedAt: string
 }
+
+export interface RadarItem {
+  address: string
+  symbol: string
+  name: string
+  image: string | null
+  poolCreatedAt: string | null
+  liquidityUsd: number | null
+  score: number
+  level: RiskLevel
+  topReason: string | null
+}
+
+export interface Radar {
+  scanned: number
+  counts: Record<RiskLevel, number>
+  items: RadarItem[]
+  updatedAt: string
+}

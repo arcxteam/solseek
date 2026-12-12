@@ -1,4 +1,4 @@
-import type { CryptoList, CryptoRow, JupExecute, JupOrder, LiveCoin, Portfolio, Quote, Report, StockAsset } from './types'
+import type { CryptoList, CryptoRow, JupExecute, JupOrder, LiveCoin, Portfolio, Quote, Radar, Report, StockAsset } from './types'
 
 // Public URL of YOUR proxy (not a secret). The CoinGecko key never ships in the APK.
 const API_URL = (process.env.EXPO_PUBLIC_SOLSEEK_API_URL ?? '').replace(/\/$/, '')
@@ -60,3 +60,6 @@ export const fetchStocks = () => api<{ assets: StockAsset[] }>('/v1/stocks').the
 export const fetchCrypto = (list: CryptoList) => api<{ list: CryptoList; rows: CryptoRow[] }>(`/v1/markets/crypto?list=${list}`).then((r) => r.rows)
 
 export const fetchPortfolio = (owner: string) => api<Portfolio>(`/v1/wallet/${owner}/portfolio`)
+
+/** Rug Radar: newest Solana pools with a quick SolSeek verdict each (cached 2 min on the proxy). */
+export const fetchRadar = () => api<Radar>('/v1/radar')

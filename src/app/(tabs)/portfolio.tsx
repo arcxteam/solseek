@@ -2,8 +2,9 @@ import { Ionicons } from '@expo/vector-icons'
 import { useQuery } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { LinearGradient } from 'expo-linear-gradient'
-import { router, Stack } from 'expo-router'
+import { router } from 'expo-router'
 import { useMemo, useState } from 'react'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { fetchPortfolio } from '@/features/scout/api'
 import { Attribution } from '@/features/scout/components/attribution'
@@ -15,19 +16,23 @@ import { tap } from '@/features/scout/haptics'
 import { C } from '@/features/scout/theme'
 import type { Holding } from '@/features/scout/types'
 import { useLivePrices } from '@/features/scout/use-live-prices'
+import { useRefreshOnFocus, useScreenFocused } from '@/features/scout/use-refresh-on-focus'
 
 type Tab = 'holdings' | 'pnl'
 
 /**
- * Portfolio of the connected wallet (CoinGecko Onchain Wallets: balances + PnL).
+ * Portfolio tab (was Tools). Portfolio of the connected wallet (CoinGecko Onchain Wallets: balances + PnL).
  * Every row opens the SolSeek risk verdict, so you can check the bags you already hold.
  */
-export default function PortfolioScreen() {
+export default function PortfolioTab() {
+  const insets = useSafeAreaInsets()
+  const focused = useScreenFocused()
   const { account, connect } = useMobileWallet()
   const owner = account?.address?.toString()
   const [tab, setTab] = useState<Tab>('holdings')
   const [small, setSmall] = useState(false)
   const q = useQuery({ enabled: !!owner, queryKey: ['portfolio', owner], queryFn: () => fetchPortfolio(owner!), staleTime: 30_000, refetchInterval: 60_000 })
+  useRefreshOnFocus(q.refetch)
   const p = q.data
 
   const rows = useMemo(() => {
@@ -35,12 +40,11 @@ export default function PortfolioScreen() {
     if (tab === 'pnl') return [...list].sort((a, b) => (b.unrealizedPnlUsd ?? -Infinity) - (a.unrealizedPnlUsd ?? -Infinity))
     return list
   }, [p, tab, small])
-  const { ticks, live } = useLivePrices(rows.slice(0, 20).map((h) => h.address))
+  const { ticks, live } = useLivePrices(rows.slice(0, 20).map((h) => h.address), { flushMs: 3000, enabled: focused })
 
   if (!owner) {
     return (
-      <View style={[s.fill, s.center]}>
-        <Stack.Screen options={{ title: 'Portfolio' }} />
+      <View style={[s.fill, s.center, { paddingTop: insets.top }]}>
         <Ionicons name="wallet-outline" size={44} color={C.lime} />
         <Text style={s.h1}>Your portfolio</Text>
         <Text style={s.subC}>Connect a wallet to see your Solana tokens, their value and your PnL.</Text>
@@ -55,14 +59,20 @@ export default function PortfolioScreen() {
     return sum + (lp != null && h.balance ? lp * h.balance : h.valueUsd)
   }, 0)
   const up = (p?.change24hPct ?? 0) >= 0
+  // RN 0.88 types want onRefresh to return void (q.refetch returns a Promise).
   const refresh = () => {
     void q.refetch()
   }
 
   return (
     <View style={s.fill}>
-      <Stack.Screen options={{ title: 'Portfolio' }} />
-      <ScrollView contentContainerStyle={s.wrap} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={refresh} />}>
+      <ScrollView contentContainerStyle={[s.wrap, { paddingTop: insets.top + 12 }]} refreshControl={<RefreshControl refreshing={q.isRefetching} onRefresh={refresh} />}>
+        <View style={s.titleRow}>
+          <Ionicons name="pie-chart" size={28} color={C.lime} />
+          <Text style={s.h1t}>
+            My <Text style={{ color: C.lime }}>portfolio</Text>
+          </Text>
+        </View>
         <LinearGradient colors={['#2A0B52', '#140C24']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.hero}>
           <View style={s.rowBetween}>
             <Text style={s.addr}>{shortAddr(owner)}</Text>
@@ -173,6 +183,8 @@ const s = StyleSheet.create({
   fill: { flex: 1, backgroundColor: C.bg },
   center: { justifyContent: 'center', alignItems: 'center', gap: 12, padding: 28 },
   wrap: { padding: 16, gap: 12, paddingBottom: 40 },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  h1t: { color: C.text, fontSize: 30, fontWeight: '900', letterSpacing: -0.6 },
   hero: { borderRadius: 24, padding: 18, gap: 6, borderWidth: 1, borderColor: '#7C3AED66' },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   addr: { color: C.sub, fontWeight: '800' },

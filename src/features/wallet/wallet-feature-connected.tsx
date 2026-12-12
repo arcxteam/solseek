@@ -21,11 +21,19 @@ export function WalletFeatureConnected({
     <View className="gap-6">
       <WalletFeatureAccount account={account} disconnect={wallet.disconnect} />
       <WalletFeatureBalance account={account} />
-      <Link asChild href="./activity">
+      <Link asChild href={'/wallet/activity' as never}>
         <Button variant="outline">
           <View className="flex-row items-center justify-center gap-2">
             <Ionicons color={tintColor} name="time-outline" size={18} />
             <Button.Label>Activity</Button.Label>
+          </View>
+        </Button>
+      </Link>
+      <Link asChild href={'/wallet/wallet-actions' as never}>
+        <Button variant="outline">
+          <View className="flex-row items-center justify-center gap-2">
+            <Ionicons color={tintColor} name="finger-print-outline" size={18} />
+            <Button.Label>Wallet actions</Button.Label>
           </View>
         </Button>
       </Link>
