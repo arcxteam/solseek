@@ -2,12 +2,14 @@ import { CameraView, useCameraPermissions } from 'expo-camera'
 import { router, Stack } from 'expo-router'
 import { useRef, useState } from 'react'
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { openToken } from '@/features/scout/open-token'
 import { extractAddress } from '@/features/scout/parse-address'
 import { tap } from '@/features/scout/haptics'
 import { C } from '@/features/scout/theme'
 
 export default function ScanScreen() {
+  const insets = useSafeAreaInsets()
   const [perm, requestPerm] = useCameraPermissions()
   const locked = useRef(false)
   const [status, setStatus] = useState<string | null>(null)
@@ -48,7 +50,7 @@ export default function ScanScreen() {
       <Stack.Screen options={{ title: 'Scan a token QR' }} />
       <CameraView style={StyleSheet.absoluteFill} facing="back" barcodeScannerSettings={{ barcodeTypes: ['qr'] }} onBarcodeScanned={onScan} />
       <View style={s.frame} pointerEvents="none" />
-      <View style={s.bottom}>
+      <View style={[s.bottom, { bottom: insets.bottom + 32 }]}>
         {status === 'Checking token…' && <ActivityIndicator color={C.accent} />}
         <Text style={s.text}>{status ?? 'Point at a token QR, Solana Pay code or wallet QR'}</Text>
         <Pressable onPress={() => router.back()}>

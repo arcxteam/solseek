@@ -120,7 +120,11 @@ export async function getReport(env: Env, address: string, deep: boolean): Promi
       devHoldingPct: num(i.developer_holding_percentage),
       gtScore: num(i.gt_score),
       gtVerified: typeof i.gt_verified === 'boolean' ? i.gt_verified : null,
-      onBondingCurve: launch ? launch.completed === false : null,
+      // GeckoTerminal sometimes attaches empty launchpad_details (0%, not completed) to tokens that never used a
+      // launchpad, e.g. xStocks. Only count it as "on the curve" when the curve has real progress.
+      onBondingCurve: launch ? launch.completed === false && (num(launch.graduation_percentage) ?? 0) > 0 : null,
+      // Tokenized stocks / ETFs / gold: supply sits with the issuer's custodian, so concentration is expected.
+      rwa: Array.isArray(i.categories) && i.categories.some((c: unknown) => /tokeni[sz]ed/i.test(String(c))),
     },
     holders: {
       count: num(i.holders?.count),

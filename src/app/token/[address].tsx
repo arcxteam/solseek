@@ -4,17 +4,19 @@ import * as Clipboard from 'expo-clipboard'
 import { Stack, useLocalSearchParams } from 'expo-router'
 import { type ComponentRef, useEffect, useRef, useState } from 'react'
 import { Linking, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { fetchReport } from '@/features/scout/api'
 import { Attribution } from '@/features/scout/components/attribution'
 import { GhostButton, GradientButton } from '@/features/scout/components/buttons'
 import { RiskCard } from '@/features/scout/components/risk-card'
 import { Badge, Card, CardTitle, Segmented } from '@/features/scout/components/ui'
 import { ReportSkeleton } from '@/features/scout/components/skeleton'
-import { Sparkline } from '@/features/scout/components/sparkline'
+import { LiveNumber } from '@/features/scout/components/live-number'
+import { PriceChart, timeLabel } from '@/features/scout/components/price-chart'
 import { TradePanel } from '@/features/scout/components/trade-panel'
 import { VerdictCard } from '@/features/scout/components/verdict-card'
 import { WatchPanel } from '@/features/scout/components/watch-panel'
-import { ageLabel, fmtUsd, shortAddr } from '@/features/scout/format'
+import { ageLabel, fmtPct, fmtUsd, shortAddr } from '@/features/scout/format'
 import { failure, success, verdictHaptic } from '@/features/scout/haptics'
 import { shareVerdictImage, useSignVerdict } from '@/features/scout/share-card'
 import { C, G } from '@/features/scout/theme'
@@ -23,13 +25,17 @@ import { useSeekerSession } from '@/features/scout/use-seeker'
 import { addRecent, useWatchlist } from '@/features/scout/watchlist'
 import { useLivePrices } from '@/features/scout/use-live-prices'
 import { toast } from '@/features/scout/components/toast'
+import { useRefreshOnFocus } from '@/features/scout/use-refresh-on-focus'
 
 type Panel = 'buy' | 'sell' | 'watch' | null
 
 export default function TokenScreen() {
   const { address, action, refName, refSymbol, refPrice } = useLocalSearchParams<{ address: string; action?: string; refName?: string; refSymbol?: string; refPrice?: string }>()
   const ref = Number(refPrice) || null
-  const { ticks, live } = useLivePrices(address ? [address] : [])
+  const { ticks, live } = useLivePrices(address ? [address] : [], { flushMs: 1500 })
+  const insets = useSafeAreaInsets()
+  const [scrubbing, setScrubbing] = useState(false)
+  const [point, setPoint] = useState<{ price: number; time: number; changePct: number } | null>(null)
   const sk = useSeekerSession()
   const prefs = usePrefs()
   const seeker = prefs.deepScan ? sk : null
@@ -48,6 +54,7 @@ export default function TokenScreen() {
     queryFn: () => fetchReport(address, seeker?.token),
     refetchInterval: 30_000,
   })
+  useRefreshOnFocus(q.refetch)
   const r = q.data && ticks[address]?.p != null ? { ...q.data, priceUsd: ticks[address].p } : q.data
 
   // Feel the verdict: warning buzz for risky tokens, success tick for clean ones (first load only).
@@ -72,13 +79,16 @@ export default function TokenScreen() {
     if (!r) return
     setSharing(true)
     try {
+      let sig = signed
       if (sign) {
-        setSigned(await signVerdict(r))
+        sig = await signVerdict(r)
+        setSigned(sig)
         success()
         toast('Verdict signed', { body: 'Your wallet signature is on the card.', icon: 'finger-print' })
         await new Promise((res) => setTimeout(res, 250)) // let the signature line render before the screenshot
       }
-      await shareVerdictImage(cardRef, r)
+      const how = await shareVerdictImage(cardRef, r, sig)
+      if (how === 'image+clipboard') toast('Caption copied', { kind: 'info', body: 'Paste it under the image: verdict, link and app download.', icon: 'clipboard' })
     } catch {
       failure() // user cancelled the wallet prompt or the share sheet
     } finally {
@@ -122,7 +132,7 @@ export default function TokenScreen() {
           ),
         }}
       />
-      <ScrollView ref={scrollRef} contentContainerStyle={s.wrap}>
+      <ScrollView ref={scrollRef} scrollEnabled={!scrubbing} contentContainerStyle={s.wrap}>
         <VerdictCard ref={cardRef} report={r} signature={signed?.signature} signer={signed?.signer} />
 
         {ref != null && (
@@ -166,8 +176,24 @@ export default function TokenScreen() {
         {tab === 'overview' && (
           <>
             <Card accent={up ? [C.lime, C.blue] : [C.danger, C.purple]}>
-              <CardTitle icon="analytics" color={up ? C.lime : C.danger} title="48h price" right={<Text style={{ color: up ? C.ok : C.danger, fontWeight: '900' }}>{fmtUsd(r.priceUsd)}</Text>} />
-              <Sparkline points={r.chart} width={width - 66} height={84} color={up ? C.lime : C.danger} />
+              <CardTitle
+                icon="analytics"
+                color={up ? C.lime : C.danger}
+                title="48h price"
+                right={
+                  point ? (
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={{ color: C.text, fontWeight: '900' }}>{fmtUsd(point.price)}</Text>
+                      <Text style={{ color: point.changePct >= 0 ? C.ok : C.danger, fontSize: 11, fontWeight: '800' }}>
+                        {fmtPct(point.changePct)} · {timeLabel(point.time)}
+                      </Text>
+                    </View>
+                  ) : (
+                    <LiveNumber value={r.priceUsd} style={{ color: up ? C.ok : C.danger, fontWeight: '900', fontSize: 15 }} />
+                  )
+                }
+              />
+              <PriceChart points={r.chart} width={width - 66} height={120} color={up ? C.lime : C.danger} onScrub={setScrubbing} onPoint={setPoint} />
               <Attribution />
             </Card>
 
@@ -246,14 +272,15 @@ export default function TokenScreen() {
 
         {panel === 'watch' && <WatchPanel report={r} onClose={() => setPanel(null)} />}
         {(panel === 'buy' || panel === 'sell') && <TradePanel report={r} mode={panel} onClose={() => setPanel(null)} />}
-        <View style={{ height: 100 }} />
+        <View style={{ height: 110 + insets.bottom }} />
       </ScrollView>
 
       {/* Sticky action bar */}
-      <View style={s.actions}>
-        <GhostButton label={watching ? 'Watching' : 'Watch'} icon={watching ? 'notifications' : 'notifications-outline'} color={watching ? C.accent : C.text} onPress={() => open('watch')} style={{ flex: 1 }} />
-        <GradientButton label="Buy" icon="flash" colors={G.buy} onPress={() => open('buy')} style={{ flex: 1 }} />
-        <GradientButton label="Sell" icon="trending-down" colors={G.sell} textColor="#fff" onPress={() => open('sell')} style={{ flex: 1 }} />
+      {/* Sits above the Android nav bar (3-button or gesture) on every phone. */}
+      <View style={[s.actions, { paddingBottom: insets.bottom + 12 }]}>
+        <GhostButton label="SeekMe" shake icon={watching ? 'notifications' : 'notifications-outline'} color={watching ? C.accent : C.text} onPress={() => open('watch')} style={{ flex: 1, paddingHorizontal: 8 }} />
+        <GradientButton label="Bull" icon="flash" colors={G.buy} onPress={() => open('buy')} style={{ flex: 1 }} />
+        <GradientButton label="Bear" icon="trending-down" colors={G.sell} textColor="#fff" onPress={() => open('sell')} style={{ flex: 1 }} />
       </View>
     </View>
   )
@@ -280,8 +307,9 @@ const s = StyleSheet.create({
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   card: { backgroundColor: C.card, borderRadius: 20, padding: 16, gap: 10, borderWidth: 1, borderColor: C.border },
   h2: { color: C.text, fontSize: 16, fontWeight: '900' },
-  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  stat: { backgroundColor: C.card, borderRadius: 16, padding: 12, width: '31.8%', gap: 3, borderWidth: 1, borderColor: C.border },
+  // 2 × 3 grid that fills the width evenly (was 3-per-row widths that wrapped to 2 and hugged the left).
+  grid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  stat: { backgroundColor: C.card, borderRadius: 16, padding: 12, width: '48.5%', gap: 3, borderWidth: 1, borderColor: C.border },
   statIcon: { width: 26, height: 26, borderRadius: 8, alignItems: 'center', justifyContent: 'center', marginBottom: 2 },
   statLabel: { color: C.sub, fontSize: 11 },
   statValue: { color: C.text, fontSize: 15, fontWeight: '900' },
@@ -305,7 +333,6 @@ const s = StyleSheet.create({
     flexDirection: 'row',
     gap: 8,
     padding: 12,
-    paddingBottom: 26,
     backgroundColor: '#0A0614F2',
     borderTopWidth: 1,
     borderTopColor: C.border,

@@ -10,6 +10,8 @@ import { tap } from '../haptics'
 import { C, G } from '../theme'
 import type { StockAsset, StockToken } from '../types'
 import { useLivePrices } from '../use-live-prices'
+import { useRefreshOnFocus, useScreenFocused } from '../use-refresh-on-focus'
+import { LiveNumber } from './live-number'
 import { Attribution } from './attribution'
 import { ReportSkeleton } from './skeleton'
 import { Badge, Card } from './ui'
@@ -37,7 +39,9 @@ export function StocksList({ filter, onLive }: { filter: StockFilter; onLive?: (
   const [open, setOpen] = useState<string | null>(null)
   const q = useQuery({ queryKey: ['stocks'], queryFn: fetchStocks, staleTime: 60_000, refetchInterval: 120_000 })
   const assets = useMemo(() => (q.data ?? []).filter((a) => a.type === filter), [q.data, filter])
-  const { ticks, live } = useLivePrices(assets.map((a) => a.best).filter((x): x is string => !!x))
+  const focused = useScreenFocused()
+  useRefreshOnFocus(q.refetch)
+  const { ticks, live } = useLivePrices(assets.map((a) => a.best).filter((x): x is string => !!x), { flushMs: 5000, enabled: focused })
   useEffect(() => onLive?.(live), [live, onLive])
 
   return (
@@ -128,12 +132,12 @@ function TokenRow({ t, a, isBest }: { t: StockToken; a: StockAsset; isBest: bool
         <Text style={s.tokIssuer}>{t.issuer}</Text>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={s.tokPrice}>{fmtUsd(t.priceUsd)}</Text>
+        <LiveNumber value={t.priceUsd} style={s.tokPrice} />
         <Text style={{ color: prem.color, fontSize: 11, fontWeight: '800' }}>{prem.label}</Text>
         <Text style={{ color: liq.c, fontSize: 10 }}>{liq.t}</Text>
       </View>
       <LinearGradient colors={G.lime} style={s.buy}>
-        <Text style={s.buyText}>Buy</Text>
+        <Text style={s.buyText}>Bull</Text>
       </LinearGradient>
     </Pressable>
   )
@@ -158,7 +162,7 @@ const s = StyleSheet.create({
   tokImg: { width: 30, height: 30, borderRadius: 15, backgroundColor: C.card },
   tokSym: { color: C.text, fontWeight: '900' },
   tokIssuer: { color: C.sub, fontSize: 11 },
-  tokPrice: { color: C.text, fontWeight: '900' },
+  tokPrice: { color: C.text, fontWeight: '900', fontSize: 14 },
   buy: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8, marginLeft: 4 },
   buyText: { color: C.onLime, fontWeight: '900', fontSize: 12 },
   explain: { flexDirection: 'row', gap: 8, backgroundColor: C.card, borderRadius: 14, padding: 12, borderWidth: 1, borderColor: C.border },

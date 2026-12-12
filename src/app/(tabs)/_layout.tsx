@@ -3,6 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { Tabs } from 'expo-router/js-tabs'
 import { type ReactNode, useEffect, useRef } from 'react'
 import { Animated, StyleSheet, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { MarketsPicker, ModeIcon } from '@/features/scout/components/markets-picker'
 import { toast } from '@/features/scout/components/toast'
 import { tap } from '@/features/scout/haptics'
@@ -50,6 +51,8 @@ function MarketsIcon({ focused, size }: { focused: boolean; size: number }) {
 
 export default function TabsLayout() {
   const last = useRef('index')
+  // Android 3-button / gesture bar: lift the tab bar above it (it was hidden behind the nav bar on Xiaomi).
+  const insets = useSafeAreaInsets()
   return (
     <>
       <Tabs
@@ -60,7 +63,7 @@ export default function TabsLayout() {
           tabBarInactiveTintColor: C.sub,
           tabBarHideOnKeyboard: true,
           tabBarLabelStyle: { fontWeight: '800', fontSize: 10.5 },
-          tabBarStyle: { backgroundColor: C.bg, borderTopColor: C.border, height: 68, paddingTop: 6, paddingBottom: 8 },
+          tabBarStyle: { backgroundColor: C.bg, borderTopColor: C.border, height: 62 + insets.bottom, paddingTop: 6, paddingBottom: Math.max(insets.bottom, 8) },
         }}
         screenListeners={({ route }) => ({
           tabPress: () => {

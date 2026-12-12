@@ -1,5 +1,105 @@
 @import 'tailwindcss';
 @import 'uniwind';
-
 @import 'heroui-native/styles';
+
 @source '../node_modules/heroui-native/lib';
+
+/*
+ * SolSeek theme for HeroUI Native + Uniwind (template screens: Wallet, Tools, Settings).
+ * Palette: dark purple surfaces + lime accent, orange-red only for warnings / danger.
+ * SolSeek is dark-only: the light variant is mapped to the SAME values, so the app looks
+ * identical even if Android or the old theme switcher asks for light.
+ * Docs: heroui.com/docs/native/getting-started/theming · docs.uniwind.dev/theming/global-css
+ */
+@layer theme {
+  :root {
+    @variant dark {
+      --background: #0a0614;
+      --foreground: #f4f0ff;
+      --surface: #140c24;
+      --surface-foreground: #f4f0ff;
+      --surface-secondary: #1e1236;
+      --surface-secondary-foreground: #f4f0ff;
+      --surface-tertiary: #271845;
+      --surface-tertiary-foreground: #f4f0ff;
+      --overlay: #1e1236;
+      --overlay-foreground: #f4f0ff;
+      --muted: #9a8db5;
+      --default: #1e1236;
+      --default-foreground: #e6deff;
+      --accent: #b8ff2c;
+      --accent-foreground: #0a0f02;
+      --field-background: #1e1236;
+      --field-foreground: #f4f0ff;
+      --field-placeholder: #9a8db5;
+      --field-border: #33204f;
+      --success: #9bff3a;
+      --success-foreground: #0a0f02;
+      --warning: #ff9f1c;
+      --warning-foreground: #1a0e00;
+      --danger: #ff3d3d;
+      --danger-foreground: #ffffff;
+      --segment: #271845;
+      --segment-foreground: #f4f0ff;
+      --separator: #33204f;
+      --border: #33204f;
+      --focus: #b8ff2c;
+      --link: #b8ff2c;
+    }
+
+    @variant light {
+      --background: #0a0614;
+      --foreground: #f4f0ff;
+      --surface: #140c24;
+      --surface-foreground: #f4f0ff;
+      --surface-secondary: #1e1236;
+      --surface-secondary-foreground: #f4f0ff;
+      --surface-tertiary: #271845;
+      --surface-tertiary-foreground: #f4f0ff;
+      --overlay: #1e1236;
+      --overlay-foreground: #f4f0ff;
+      --muted: #9a8db5;
+      --default: #1e1236;
+      --default-foreground: #e6deff;
+      --accent: #b8ff2c;
+      --accent-foreground: #0a0f02;
+      --field-background: #1e1236;
+      --field-foreground: #f4f0ff;
+      --field-placeholder: #9a8db5;
+      --field-border: #33204f;
+      --success: #9bff3a;
+      --success-foreground: #0a0f02;
+      --warning: #ff9f1c;
+      --warning-foreground: #1a0e00;
+      --danger: #ff3d3d;
+      --danger-foreground: #ffffff;
+      --segment: #271845;
+      --segment-foreground: #f4f0ff;
+      --separator: #33204f;
+      --border: #33204f;
+      --focus: #b8ff2c;
+      --link: #b8ff2c;
+    }
+  }
+}
+
+/*
+ * Template screens also use raw Tailwind classes (text-blue-600, dark:text-blue-300,
+ * dark:bg-neutral-900…). Re-point those scales to SolSeek colors so nothing stays blue.
+ */
+@theme {
+  --color-blue-50: #f4ffe0;
+  --color-blue-100: #e9ffc2;
+  --color-blue-200: #d9ff94;
+  --color-blue-300: #c8ff5c;
+  --color-blue-400: #b8ff2c;
+  --color-blue-500: #b8ff2c;
+  --color-blue-600: #9be31f;
+  --color-blue-700: #7dba14;
+  --color-blue-800: #5e8c0e;
+  --color-blue-900: #3f5e08;
+  --color-blue-950: #1c2a0a;
+  --color-neutral-800: #33204f;
+  --color-neutral-900: #1e1236;
+  --color-neutral-950: #140c24;
+}

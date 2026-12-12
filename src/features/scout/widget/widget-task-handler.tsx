@@ -1,11 +1,19 @@
 import type { WidgetTaskHandlerProps } from 'react-native-android-widget'
+import { fetchPortfolio } from '../api'
 import { runAlertCheck } from '../alerts'
+import { lastWalletStore, portfolioSnapStore } from '../prefs'
 import { watchStore } from '../watchlist'
 import { renderWatchlistWidget, WIDGET_NAME } from './update-widget'
 
 /** Refresh prices (and fire any due alerts) with a hard timeout so the widget never hangs. */
 async function refresh() {
-  await Promise.race([runAlertCheck({ updateWidget: false }), new Promise((r) => setTimeout(r, 8000))]).catch(() => {})
+  lastWalletStore.reload()
+  portfolioSnapStore.reload()
+  const owner = lastWalletStore.get()
+  const portfolio = owner
+    ? fetchPortfolio(owner).then((p) => portfolioSnapStore.set({ totalUsd: p.totalUsd, change24hPct: p.change24hPct, at: Date.now() }))
+    : Promise.resolve()
+  await Promise.race([Promise.allSettled([runAlertCheck({ updateWidget: false }), portfolio]), new Promise((r) => setTimeout(r, 8000))]).catch(() => {})
 }
 
 /**

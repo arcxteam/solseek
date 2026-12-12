@@ -26,17 +26,65 @@ export async function issueNonce(env: Env) {
 interface VerifyBody {
   address: string
   nonce: string
-  signature: number[]
-  signedMessage: number[]
+  signature: number[] | string
+  signedMessage: number[] | string
 }
 
-/** Steps 3-5 (server): verify SIWS against the address, then check that same address for an SGT. */
+const B64 = /^[A-Za-z0-9+/_-]+={0,2}$/
+
+/** Bytes from a number[] / Uint8Array-as-array / base64 string. */
+function toBytes(v: unknown): Uint8Array | null {
+  if (Array.isArray(v) && v.every((n) => Number.isInteger(n) && n >= 0 && n < 256)) return new Uint8Array(v as number[])
+  if (typeof v === 'string' && B64.test(v)) return b64ToBytes(v)
+  return null
+}
+function b64ToBytes(s: string) {
+  return Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0))
+}
+/**
+ * Some MWA wallets / library versions hand back the base64 TEXT of the signature and message as bytes
+ * (88 bytes instead of 64). That was the "bad_signature" error. Detect it and decode once more.
+ */
+function unwrapBase64(bytes: Uint8Array, looksRight: (b: Uint8Array) => boolean) {
+  if (looksRight(bytes)) return bytes
+  const text = new TextDecoder().decode(bytes)
+  if (B64.test(text)) {
+    try {
+      const d = b64ToBytes(text)
+      if (looksRight(d)) return d
+    } catch {}
+  }
+  return bytes
+}
+
+const SIWS_RE = /wants you to sign in with your Solana account:\n([1-9A-HJ-NP-Za-km-z]{32,44})/
+
+async function ed25519Verify(publicKey: Uint8Array, signature: Uint8Array, message: Uint8Array) {
+  for (const algo of [{ name: 'Ed25519' }, { name: 'NODE-ED25519', namedCurve: 'NODE-ED25519' }]) {
+    try {
+      const key = await crypto.subtle.importKey('raw', publicKey, algo, false, ['verify'])
+      return await crypto.subtle.verify(algo, key, signature, message)
+    } catch {}
+  }
+  return false
+}
+
+/**
+ * Steps 3-5 (server): verify SIWS, then check that same address for an SGT.
+ * Verification is done on the EXACT bytes the wallet signed (wallets format the SIWS text slightly
+ * differently, e.g. Phantom vs Fake Wallet), checking: our domain, our one-time nonce, and an
+ * ed25519 signature by the address written in the message.
+ */
 export async function verifySeeker(env: Env, body: VerifyBody) {
-  const { address, nonce, signature, signedMessage } = body ?? ({} as VerifyBody)
-  if (typeof address !== 'string' || !BASE58.test(address)) throw new HttpError(400, 'bad_address')
-  if (!Array.isArray(signature) || signature.length !== 64) throw new HttpError(400, 'bad_signature')
-  if (!Array.isArray(signedMessage)) throw new HttpError(400, 'bad_message')
+  const { nonce } = body ?? ({} as VerifyBody)
   if (typeof nonce !== 'string') throw new HttpError(400, 'bad_nonce')
+  const sigIn = toBytes(body?.signature)
+  const msgIn = toBytes(body?.signedMessage)
+  if (!sigIn) throw new HttpError(400, 'bad_signature')
+  if (!msgIn) throw new HttpError(400, 'bad_message')
+  const signature = unwrapBase64(sigIn, (b) => b.length === 64)
+  const signedMessage = unwrapBase64(msgIn, (b) => new TextDecoder().decode(b).includes('wants you to sign in'))
+  if (signature.length !== 64) throw new HttpError(400, 'bad_signature')
 
   // KV is not atomic: get-then-delete narrows but does not close the replay window.
   // For production, move nonces to a Durable Object.
@@ -45,16 +93,26 @@ export async function verifySeeker(env: Env, body: VerifyBody) {
   await env.NONCES.delete(nonce)
   const issued = JSON.parse(stored)
 
-  const publicKey = getBase58Encoder().encode(address)
+  const text = new TextDecoder().decode(signedMessage)
+  const m = text.match(SIWS_RE)
+  if (!m) throw new HttpError(401, 'not_a_siws_message')
+  const address = m[1]
+  if (!text.startsWith(`${issued.domain} wants you to sign in`)) throw new HttpError(401, 'wrong_domain')
+  if (!text.includes(`Nonce: ${nonce}`)) throw new HttpError(401, 'nonce_mismatch')
+  if (typeof body.address === 'string' && BASE58.test(body.address) && body.address !== address) {
+    // The wallet signed with another account than the one the app thinks is connected: trust the signature.
+    console.log('siws: wallet signed with a different account', body.address, address)
+  }
+
+  const publicKey = new Uint8Array(getBase58Encoder().encode(address))
   if (publicKey.length !== 32) throw new HttpError(400, 'bad_address')
-  const ok = verifySignIn(
-    { ...issued, address },
-    {
-      account: { address, chains: [], features: [], publicKey: new Uint8Array(publicKey) },
-      signature: new Uint8Array(signature),
-      signedMessage: new Uint8Array(signedMessage),
-    },
-  )
+  let ok = await ed25519Verify(publicKey, signature, signedMessage)
+  if (!ok) {
+    // Second opinion with the wallet-standard helper (same check, stricter field parsing).
+    try {
+      ok = verifySignIn({ ...issued, address }, { account: { address, chains: [], features: [], publicKey }, signature, signedMessage })
+    } catch {}
+  }
   if (!ok) throw new HttpError(401, 'signature_invalid')
 
   let mints: string[] = []

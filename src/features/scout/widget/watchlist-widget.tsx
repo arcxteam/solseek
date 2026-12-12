@@ -22,7 +22,22 @@ export interface WidgetRow {
   alarmPct: number
 }
 
-export function WatchlistWidget({ rows, maxRows, updatedAt }: { rows: WidgetRow[]; maxRows: number; updatedAt: string }) {
+export interface WidgetPortfolio {
+  totalUsd: number
+  change24hPct: number | null
+}
+
+export function WatchlistWidget({
+  rows,
+  maxRows,
+  updatedAt,
+  portfolio,
+}: {
+  rows: WidgetRow[]
+  maxRows: number
+  updatedAt: string
+  portfolio?: WidgetPortfolio | null
+}) {
   return (
     <FlexWidget
       style={{ height: 'match_parent', width: 'match_parent', backgroundColor: W.bg, borderRadius: 20, padding: 12, flexDirection: 'column' }}
@@ -39,11 +54,26 @@ export function WatchlistWidget({ rows, maxRows, updatedAt }: { rows: WidgetRow[
         </FlexWidget>
       </FlexWidget>
 
+      {/* Portfolio of the last connected wallet (tap → Portfolio screen) */}
+      {portfolio && (
+        <FlexWidget
+          clickAction="OPEN_URI"
+          clickActionData={{ uri: 'solseek://portfolio' }}
+          style={{ width: 'match_parent', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: '#2A0B52', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 6, marginBottom: 4 }}
+        >
+          <TextWidget text="My portfolio" style={{ fontSize: 12, color: W.sub }} />
+          <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <TextWidget text={fmtUsd(portfolio.totalUsd)} style={{ fontSize: 15, color: W.text, fontWeight: 'bold', marginRight: 8 }} />
+            <TextWidget text={fmtPct(portfolio.change24hPct)} style={{ fontSize: 12, color: (portfolio.change24hPct ?? 0) >= 0 ? W.ok : W.danger }} />
+          </FlexWidget>
+        </FlexWidget>
+      )}
+
       {/* Rows */}
       {rows.length === 0 ? (
         <FlexWidget clickAction="OPEN_APP" style={{ flex: 1, width: 'match_parent', justifyContent: 'center', alignItems: 'center' }}>
           <TextWidget text="No tokens watched yet" style={{ fontSize: 13, color: W.text }} />
-          <TextWidget text="Scan a token and tap 🔔 Watch" style={{ fontSize: 12, color: W.sub }} />
+          <TextWidget text="Scan a token and tap 🔔 SeekMe" style={{ fontSize: 12, color: W.sub }} />
         </FlexWidget>
       ) : (
         <FlexWidget style={{ flex: 1, width: 'match_parent', flexDirection: 'column' }}>

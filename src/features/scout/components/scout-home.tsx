@@ -4,21 +4,28 @@ import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import * as Clipboard from 'expo-clipboard'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Redirect, router, useFocusEffect } from 'expo-router'
-import { useCallback, useState } from 'react'
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { useCallback, useRef, useState } from 'react'
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { fetchQuotes } from '../api'
 import { fmtPct, fmtUsd, shortAddr } from '../format'
-import { tap } from '../haptics'
+import { success, tap } from '../haptics'
 import { openToken } from '../open-token'
 import { extractAddress } from '../parse-address'
-import { setPref, SKR_MINT, useOnboarded, usePrefs } from '../prefs'
+import { setPref, SKR_IMAGE, SKR_MINT, useOnboarded, usePrefs } from '../prefs'
 import { C, G, LEVEL } from '../theme'
 import { signOut, useSession, useSignIn } from '../use-seeker'
 import { useRecentScans, useWatchlist } from '../watchlist'
-import { Attribution } from './attribution'
+import { useRefreshOnFocus } from '../use-refresh-on-focus'
+import { walletError } from '../wallet-errors'
+import { AttributionFooter } from './attribution'
+import { toast } from './toast'
 import { GradientButton } from './buttons'
+import { PortfolioCard } from './portfolio-card'
 import { Badge, Card, CardTitle, ToggleRow } from './ui'
+
+/** Recent scans shown before "Tap for more". Collapses again every time you come back to Seek. */
+const RECENT_VISIBLE = 5
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const LOGO = require('../../../../assets/images/logo.png')
@@ -36,7 +43,11 @@ export function ScoutHome() {
   const watch = useWatchlist()
   const session = useSession()
   const signIn = useSignIn()
-  const { account, connect } = useMobileWallet()
+  const mw = useMobileWallet()
+  const { account, connect } = mw
+  const disconnect = (mw as unknown as { disconnect?: () => Promise<void> }).disconnect
+  const [showAll, setShowAll] = useState(false)
+  const usedClip = useRef<string | null>(null) // an address already opened from the clipboard is not offered again
 
   const skr = useQuery({ queryKey: ['skr'], queryFn: () => fetchQuotes([SKR_MINT]).then((q) => q[SKR_MINT] ?? null), staleTime: 60_000 })
   const watchQuotes = useQuery({
@@ -45,17 +56,48 @@ export function ScoutHome() {
     queryFn: () => fetchQuotes(watch.slice(0, 4).map((w) => w.address)),
     refetchInterval: 60_000,
   })
+  useRefreshOnFocus(skr.refetch, watchQuotes.refetch)
 
   // Phone-native shortcut: an address copied in Telegram/X shows up here (can be turned off below).
+  // Every time Seek comes back into view: empty search box, short recent list, fresh clipboard check.
   useFocusEffect(
     useCallback(() => {
+      setText('')
+      setErr(null)
+      setBusy(false)
+      setShowAll(false)
       if (!prefs.clipboard) return setClip(null)
       Clipboard.hasStringAsync()
         .then(async (has) => (has ? extractAddress(await Clipboard.getStringAsync()) : null))
-        .then(setClip)
+        .then((a) => setClip(a && a !== usedClip.current ? a : null))
         .catch(() => setClip(null))
     }, [prefs.clipboard]),
   )
+
+  function walletMenu() {
+    tap()
+    if (!account) return connect().catch((e) => toast('Wallet', { kind: 'error', body: walletError(e).message }))
+    const addr = account.address.toString()
+    Alert.alert(shortAddr(addr), 'Connected wallet', [
+      {
+        text: 'Copy address',
+        onPress: () => Clipboard.setStringAsync(addr).then(() => (success(), toast('Address copied', { kind: 'info', icon: 'copy' }))),
+      },
+      { text: 'Portfolio', onPress: () => router.push('/portfolio') },
+      {
+        text: 'Disconnect',
+        style: 'destructive',
+        onPress: () =>
+          Promise.resolve(disconnect?.())
+            .then(() => {
+              signOut()
+              toast('Wallet disconnected', { kind: 'info', body: 'Tap Connect to use a wallet again.', icon: 'log-out' })
+            })
+            .catch(() => {}),
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ])
+  }
 
   if (!onboarded) return <Redirect href="/onboarding" />
 
@@ -65,7 +107,10 @@ export function ScoutHome() {
     setErr(null)
     setBusy(true)
     try {
+      if (input === clip) usedClip.current = addr
       await openToken(addr)
+      setText('') // back on Seek later: the box is empty again
+      setClip(null)
     } catch (e) {
       setErr((e as Error).message)
     } finally {
@@ -85,10 +130,7 @@ export function ScoutHome() {
         </Text>
         <Pressable
           style={[s.walletChip, account && { borderColor: `${C.lime}88` }]}
-          onPress={() => {
-            tap()
-            if (!account) connect().catch(() => {})
-          }}
+          onPress={walletMenu}
         >
           <View style={[s.dot, { backgroundColor: account ? C.lime : C.sub }]} />
           <Text style={s.walletText}>{account ? shortAddr(account.address.toString()) : 'Connect'}</Text>
@@ -159,12 +201,10 @@ export function ScoutHome() {
             <Text style={s.link}>Sign out</Text>
           </Pressable>
         )}
-        {signIn.isError && <Text style={s.err}>{(signIn.error as Error).message}</Text>}
+        {signIn.isError && <Text style={s.err}>{walletError(signIn.error).message}</Text>}
 
         <Pressable style={s.skrRow} onPress={() => router.push({ pathname: '/token/[address]', params: { address: SKR_MINT } })}>
-          <LinearGradient colors={G.brand} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.skrLogo}>
-            <Text style={s.skrLogoText}>S</Text>
-          </LinearGradient>
+          <Image source={{ uri: SKR_IMAGE }} style={s.skrLogo} accessibilityLabel="SKR logo" />
           <View style={{ flex: 1 }}>
             <Text style={s.skrSym}>SKR</Text>
             <Text style={s.small}>Seeker ecosystem token</Text>
@@ -174,11 +214,14 @@ export function ScoutHome() {
         </Pressable>
       </LinearGradient>
 
+      {/* Portfolio of the connected wallet */}
+      <PortfolioCard />
+
       {/* Watchlist preview */}
       {watch.length > 0 && (
         <Pressable onPress={() => router.push('/watchlist')}>
           <Card accent={[C.lime, C.blue]}>
-            <CardTitle icon="notifications" title={`Watching ${watch.length}`} right={<Text style={s.link}>All →</Text>} />
+            <CardTitle icon="notifications" title={`SeekMe · ${watch.length} token${watch.length === 1 ? '' : 's'}`} right={<Text style={s.link}>All →</Text>} />
             {watch.slice(0, 4).map((w) => {
               const p = watchQuotes.data?.[w.address]?.priceUsd ?? w.lastPriceUsd ?? null
               const ch = p != null && w.addedPriceUsd ? ((p - w.addedPriceUsd) / w.addedPriceUsd) * 100 : null
@@ -197,8 +240,8 @@ export function ScoutHome() {
       {/* Recent scans */}
       {recent.length > 0 && (
         <Card accent={[C.purple, C.blue]}>
-          <CardTitle icon="time" color={C.blue} title="Recent scans" />
-          {recent.map((r) => {
+          <CardTitle icon="time" color={C.blue} title="Recent scans" right={<Text style={s.small}>{recent.length}</Text>} />
+          {(showAll ? recent : recent.slice(0, RECENT_VISIBLE)).map((r) => {
             const lvl = LEVEL[r.riskLevel as keyof typeof LEVEL]
             return (
               <Pressable key={r.address} style={s.recent} onPress={() => router.push({ pathname: '/token/[address]', params: { address: r.address } })}>
@@ -213,6 +256,18 @@ export function ScoutHome() {
               </Pressable>
             )
           })}
+          {recent.length > RECENT_VISIBLE && (
+            <Pressable
+              onPress={() => {
+                tap()
+                setShowAll((v) => !v)
+              }}
+              style={s.more}
+            >
+              <Text style={s.link}>{showAll ? 'Show less' : `Tap for more (${recent.length - RECENT_VISIBLE})`}</Text>
+              <Ionicons name={showAll ? 'chevron-up' : 'chevron-down'} size={16} color={C.blue} />
+            </Pressable>
+          )}
         </Card>
       )}
 
@@ -226,14 +281,20 @@ export function ScoutHome() {
           icon="sparkles"
           color={C.lime}
           label="Seeker deep scan"
-          hint={session?.seeker ? 'Top 40 holders, PnL, .skr names' : 'Requires a Seeker Genesis Token'}
+          hint={
+            session?.seeker
+              ? 'Top 40 holders, PnL, .skr names'
+              : session
+                ? 'Locked: no Seeker Genesis Token in this wallet'
+                : 'Locked: sign in above with a Seeker wallet first'
+          }
           value={prefs.deepScan && !!session?.seeker}
           disabled={!session?.seeker}
           onChange={(v) => setPref('deepScan', v)}
         />
       </Card>
 
-      <Attribution />
+      <AttributionFooter />
     </ScrollView>
   )
 }
@@ -263,7 +324,7 @@ const s = StyleSheet.create({
   small: { color: C.sub, fontSize: 12 },
   link: { color: C.blue, fontWeight: '800' },
   skrRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#00000055', borderRadius: 16, padding: 12 },
-  skrLogo: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  skrLogo: { width: 34, height: 34, borderRadius: 17, backgroundColor: C.cardAlt },
   skrLogoText: { color: '#fff', fontWeight: '900' },
   skrSym: { color: C.text, fontWeight: '900' },
   skrPrice: { color: C.lime, fontWeight: '900' },
@@ -272,6 +333,7 @@ const s = StyleSheet.create({
   miniPrice: { color: C.text },
   miniCh: { fontWeight: '800', width: 76, textAlign: 'right' },
   recent: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 },
+  more: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: C.border },
   img: { width: 40, height: 40, borderRadius: 20, backgroundColor: C.cardAlt },
   recentSym: { color: C.text, fontWeight: '900' },
 })

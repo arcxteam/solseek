@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient'
 import { router, Stack } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, FlatList, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { fetchLiveCoins } from '@/features/scout/api'
 import { attributionPrefix, BrandLogo } from '@/features/scout/components/attribution'
 import { GhostButton, GradientButton } from '@/features/scout/components/buttons'
@@ -216,6 +217,7 @@ function Progress({ active, done, runKey }: { active: boolean; done: boolean; ru
 /* ---------------- screen ---------------- */
 
 export default function Onboarding() {
+  const insets = useSafeAreaInsets() // keep the buttons above the Android nav bar
   const { width, height } = useWindowDimensions()
   const heroH = Math.round(height * 0.36)
   const [page, setPage] = useState(0)
@@ -300,7 +302,7 @@ export default function Onboarding() {
         )}
       />
 
-      <View style={st.bottom}>
+      <View style={[st.bottom, { paddingBottom: insets.bottom + 18 }]}>
         {signIn.isSuccess ? (
           <>
             <View style={st.done}>

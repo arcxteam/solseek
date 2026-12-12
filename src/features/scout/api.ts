@@ -1,7 +1,9 @@
-import type { CryptoList, CryptoRow, JupExecute, JupOrder, LiveCoin, Quote, Report, StockAsset } from './types'
+import type { CryptoList, CryptoRow, JupExecute, JupOrder, LiveCoin, Portfolio, Quote, Report, StockAsset } from './types'
 
 // Public URL of YOUR proxy (not a secret). The CoinGecko key never ships in the APK.
 const API_URL = (process.env.EXPO_PUBLIC_SOLSEEK_API_URL ?? '').replace(/\/$/, '')
+/** Public link to a token's verdict page (shared with the image): https://<proxy>/t/<mint> */
+export const verdictLink = (mint: string) => (API_URL ? `${API_URL}/t/${mint}` : `https://solscan.io/token/${mint}`)
 /** wss:// twin of the proxy URL, for the live price relay. */
 export const STREAM_URL = API_URL ? `${API_URL.replace(/^http/, 'ws')}/v1/stream` : ''
 
@@ -56,3 +58,5 @@ export const fetchLiveCoins = () => api<{ coins: LiveCoin[] }>('/v1/live/coins')
 export const fetchStocks = () => api<{ assets: StockAsset[] }>('/v1/stocks').then((r) => r.assets)
 
 export const fetchCrypto = (list: CryptoList) => api<{ list: CryptoList; rows: CryptoRow[] }>(`/v1/markets/crypto?list=${list}`).then((r) => r.rows)
+
+export const fetchPortfolio = (owner: string) => api<Portfolio>(`/v1/wallet/${owner}/portfolio`)

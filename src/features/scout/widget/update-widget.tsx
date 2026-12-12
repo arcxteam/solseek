@@ -1,4 +1,5 @@
 import { requestWidgetUpdate } from 'react-native-android-widget'
+import { portfolioSnapStore } from '../prefs'
 import { type WatchItem, watchStore } from '../watchlist'
 import { WatchlistWidget, type WidgetRow } from './watchlist-widget'
 
@@ -28,7 +29,9 @@ export function rowsFor(heightDp?: number) {
 const clock = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 
 export function renderWatchlistWidget(heightDp?: number) {
-  return <WatchlistWidget rows={buildRows(watchStore.get())} maxRows={rowsFor(heightDp)} updatedAt={clock()} />
+  const snap = portfolioSnapStore.get()
+  const rows = snap ? Math.max(1, rowsFor(heightDp) - 1) : rowsFor(heightDp) // portfolio line takes one row
+  return <WatchlistWidget rows={buildRows(watchStore.get())} maxRows={rows} updatedAt={clock()} portfolio={snap} />
 }
 
 /** Redraw every placed copy of the widget. Safe to call when no widget is on the home screen. */

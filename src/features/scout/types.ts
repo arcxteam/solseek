@@ -48,6 +48,7 @@ export interface Report {
     gtScore: number | null
     gtVerified: boolean | null
     onBondingCurve: boolean | null
+    rwa?: boolean // tokenized stock / ETF / gold (from CoinGecko categories)
   }
   holders: { count: number | null; top10Pct: number | null; list: HolderRow[] }
   pools: PoolSummary[]
@@ -147,3 +148,31 @@ export interface CryptoRow {
 }
 
 export type CryptoList = 'majors' | 'trending' | 'new'
+
+export interface Holding {
+  address: string
+  symbol: string
+  name: string
+  image: string | null
+  balance: number
+  priceUsd: number | null
+  valueUsd: number
+  change24hPct: number | null
+  liquidityUsd: number | null
+  unrealizedPnlUsd: number | null
+  realizedPnlUsd: number | null
+  avgBuyUsd: number | null
+}
+
+export interface Portfolio {
+  address: string
+  totalUsd: number
+  change24hUsd: number
+  change24hPct: number | null
+  unrealizedPnlUsd: number | null
+  realizedPnlUsd: number | null
+  tokensTraded: number
+  holdings: Holding[]
+  hidden: number
+  updatedAt: string
+}

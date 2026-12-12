@@ -11,7 +11,7 @@ import { C } from '@/features/scout/theme'
 
 const TITLE: Record<MarketMode, { a: string; b: string; tag: string }> = {
   crypto: { a: 'Crypto', b: 'on Solana', tag: 'Top tokens, trending and brand-new pools. Every token opens its risk verdict.' },
-  stock: { a: 'Stocks', b: 'on Solana', tag: 'Tokenized stocks priced against the real share. Buy with SOL through your wallet.' },
+  stock: { a: 'Stocks', b: 'on Solana', tag: 'Tokenized stocks priced against the real share. Go Bull with SOL through your wallet.' },
   etf: { a: 'ETFs', b: 'on Solana', tag: 'Tokenized index funds, priced against the real fund.' },
   commodity: { a: 'Gold', b: 'on Solana', tag: 'Tokenized gold and silver, priced against spot.' },
 }

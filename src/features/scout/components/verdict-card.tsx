@@ -71,7 +71,11 @@ export const VerdictCard = forwardRef<ComponentRef<typeof View>, Props>(function
         <Text style={s.brand}>
           <Text style={{ color: C.lime }}>SolSeek</Text>
         </Text>
-        <Text style={s.attr}>On-chain data provided by GeckoTerminal</Text>
+        {/* Text form of the attribution (the shared image can't carry a hyperlink). Both are guide phrases. */}
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={s.attr}>On-chain data provided by GeckoTerminal</Text>
+          <Text style={s.attr}>Powered by CoinGecko API</Text>
+        </View>
       </View>
     </View>
   )

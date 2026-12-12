@@ -2,10 +2,10 @@ import { Ionicons } from '@expo/vector-icons'
 import { useQuery } from '@tanstack/react-query'
 import { useMobileWallet } from '@wallet-ui/react-native-kit'
 import { useEffect, useMemo, useState } from 'react'
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
-import { fetchBalance, fetchOrder } from '../api'
+import { Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native'
+import { fetchBalance, fetchOrder, fetchQuotes } from '../api'
 import { fmtUsd, fromRaw, pctOf, toRaw } from '../format'
-import { failure, success } from '../haptics'
+import { failure, success, tap } from '../haptics'
 import { C, G } from '../theme'
 import type { Report } from '../types'
 import { SOL_MINT, useJupiterSwap } from '../use-swap'
@@ -13,24 +13,53 @@ import { GradientButton } from './buttons'
 import { toast } from './toast'
 import { Chip } from './ui'
 
-const BUY_SOL = ['0.01', '0.05', '0.1', '0.5']
-const SELL_PCT = ['25', '50', '100']
+const BULL_SOL = ['0.01', '0.05', '0.1', '0.5']
+const BEAR_PCT = ['25', '50', '100']
+const SOL_FEE_RESERVE = 0.01 // keep a little SOL for fees when using "Max" on a Bull
 
+const num = (s: string) => {
+  const n = Number(s.replace(',', '.'))
+  return Number.isFinite(n) && n > 0 ? n : 0
+}
+
+/**
+ * Bull = buy with SOL, Bear = sell for SOL (Jupiter, signed in the wallet over MWA).
+ * Quick chips OR type your own amount: in SOL / USD for a Bull, in tokens / USD for a Bear.
+ */
 export function TradePanel({ report, mode, onClose }: { report: Report; mode: 'buy' | 'sell'; onClose: () => void }) {
+  const bull = mode === 'buy'
   const { account } = useMobileWallet()
   const owner = account?.address?.toString()
   const swap = useJupiterSwap()
-  const [choice, setChoice] = useState(mode === 'buy' ? '0.05' : '50')
-  useEffect(() => setChoice(mode === 'buy' ? '0.05' : '50'), [mode])
+  const [chip, setChip] = useState<string | null>(bull ? '0.05' : '50')
+  const [input, setInput] = useState('')
+  const [unit, setUnit] = useState<'base' | 'usd'>('base') // base = SOL for Bull, the token for Bear
+  useEffect(() => {
+    setChip(bull ? '0.05' : '50')
+    setInput('')
+    setUnit('base')
+  }, [bull])
 
-  const inputMint = mode === 'buy' ? SOL_MINT : report.address
-  const outputMint = mode === 'buy' ? report.address : SOL_MINT
+  const inputMint = bull ? SOL_MINT : report.address
+  const outputMint = bull ? report.address : SOL_MINT
   const balance = useQuery({ enabled: !!owner, queryKey: ['balance', owner, inputMint], queryFn: () => fetchBalance(owner!, inputMint) })
+  const solPx = useQuery({ queryKey: ['sol-price'], queryFn: () => fetchQuotes([SOL_MINT]).then((q) => q[SOL_MINT]?.priceUsd ?? null), staleTime: 30_000 })
+  const inDec = balance.data?.decimals ?? (bull ? 9 : (report.decimals ?? 6))
+  const baseSym = bull ? 'SOL' : report.symbol
+  const basePx = bull ? solPx.data ?? null : report.priceUsd // USD per 1 base unit
+  const balRaw = BigInt(balance.data?.raw ?? '0')
 
   const amount = useMemo(() => {
-    if (mode === 'buy') return toRaw(choice, 9)
-    return pctOf(BigInt(balance.data?.raw ?? '0'), Number(choice))
-  }, [mode, choice, balance.data?.raw])
+    if (chip) return bull ? toRaw(chip, 9) : pctOf(balRaw, Number(chip))
+    const v = num(input)
+    if (!v) return 0n
+    const base = unit === 'usd' ? (basePx ? v / basePx : 0) : v
+    return base > 0 ? toRaw(base.toFixed(inDec), inDec) : 0n
+  }, [chip, input, unit, bull, balRaw, basePx, inDec])
+
+  const overBalance = !!owner && balance.isSuccess && amount > balRaw
+  const baseUi = Number(amount) / 10 ** inDec
+  const equiv = input && !chip ? (unit === 'usd' ? `≈ ${baseUi.toLocaleString('en-US', { maximumFractionDigits: 6 })} ${baseSym}` : basePx ? `≈ ${fmtUsd(baseUi * basePx)}` : '') : ''
 
   // Live Jupiter quote with no wallet involved, so anyone (including a judge with no funds) sees the real price.
   const quote = useQuery({
@@ -40,67 +69,129 @@ export function TradePanel({ report, mode, onClose }: { report: Report; mode: 'b
     refetchInterval: 15_000,
   })
 
-  const outDec = mode === 'buy' ? (report.decimals ?? 6) : 9
+  const outDec = bull ? (report.decimals ?? 6) : 9
   const outUi = quote.data ? Number(BigInt(quote.data.outAmount)) / 10 ** outDec : null
-  const outUsd = outUi != null && mode === 'buy' && report.priceUsd ? outUi * report.priceUsd : null
-  const inDec = balance.data?.decimals ?? (mode === 'buy' ? 9 : (report.decimals ?? 0))
-  const noBalance = mode === 'sell' && !!owner && balance.isSuccess && amount === 0n
+  const outUsd = outUi != null ? outUi * ((bull ? report.priceUsd : solPx.data) ?? 0) || null : null
+  const noBalance = !bull && !!owner && balance.isSuccess && balRaw === 0n
 
   useEffect(() => {
     if (swap.isSuccess) {
       success()
-      toast('Swap confirmed', { body: `${mode === 'buy' ? 'Bought' : 'Sold'} ${report.symbol} on mainnet`, icon: 'flash' })
+      toast(bull ? 'Bull confirmed' : 'Bear confirmed', { body: `${bull ? 'Bought' : 'Sold'} ${report.symbol} on mainnet`, icon: bull ? 'flash' : 'trending-down' })
     }
     if (swap.isError) {
       failure()
       toast('Swap failed', { kind: 'error', body: (swap.error as Error)?.message })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [swap.isSuccess, swap.isError])
+
+  const setMax = () => {
+    tap()
+    if (!bull) return setChip('100')
+    const max = Math.max(0, Number(balRaw) / 1e9 - SOL_FEE_RESERVE)
+    setChip(null)
+    setUnit('base')
+    setInput(max ? max.toFixed(4) : '')
+  }
+
+  const accent = bull ? C.lime : C.danger
 
   return (
     <View style={s.panel}>
       <View style={s.head}>
-        <Text style={s.title}>{mode === 'buy' ? `Buy ${report.symbol}` : `Sell ${report.symbol}`}</Text>
+        <View>
+          <Text style={s.title}>
+            {bull ? 'Bull' : 'Bear'} {report.symbol}
+          </Text>
+          <Text style={s.sub}>{bull ? 'Buy with SOL' : 'Sell for SOL'}</Text>
+        </View>
         <Pressable onPress={onClose} hitSlop={12}>
           <Ionicons name="close" size={22} color={C.sub} />
         </Pressable>
       </View>
 
-      {report.risk.level === 'avoid' && mode === 'buy' && (
+      {report.risk.level === 'avoid' && bull && (
         <View style={s.warnBox}>
           <Ionicons name="warning" size={16} color={C.danger} />
-          <Text style={s.warn}>SolSeek rates this token "Avoid". Buy only if you accept losing it all.</Text>
+          <Text style={s.warn}>SolSeek rates this token "Avoid". Only go Bull if you accept losing it all.</Text>
         </View>
       )}
 
       <View style={s.row}>
-        {(mode === 'buy' ? BUY_SOL : SELL_PCT).map((o) => (
-          <Chip key={o} label={mode === 'buy' ? `${o} SOL` : `${o}%`} on={choice === o} onPress={() => setChoice(o)} color={mode === 'buy' ? C.lime : C.danger} />
+        {(bull ? BULL_SOL : BEAR_PCT).map((o) => (
+          <Chip
+            key={o}
+            label={bull ? `${o} SOL` : `${o}%`}
+            on={chip === o}
+            onPress={() => {
+              setChip(o)
+              setInput('')
+            }}
+            color={accent}
+          />
         ))}
       </View>
 
-      <View style={s.quote}>
+      {/* Own amount */}
+      <View style={[s.inputRow, !chip && input ? { borderColor: accent } : null]}>
+        <TextInput
+          value={input}
+          onChangeText={(t) => {
+            setInput(t.replace(/[^0-9.,]/g, ''))
+            setChip(null)
+          }}
+          keyboardType="decimal-pad"
+          placeholder={unit === 'usd' ? 'Amount in USD' : `Amount in ${baseSym}`}
+          placeholderTextColor={C.sub}
+          style={s.input}
+        />
+        <View style={s.units}>
+          {(['base', 'usd'] as const).map((u) => (
+            <Pressable
+              key={u}
+              onPress={() => {
+                tap()
+                setUnit(u)
+                setChip(null)
+              }}
+              style={[s.unit, unit === u && { backgroundColor: accent }]}
+            >
+              <Text style={[s.unitText, unit === u && { color: bull ? C.onLime : '#fff' }]} numberOfLines={1}>
+                {u === 'usd' ? 'USD' : baseSym}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+        {owner && (
+          <Pressable onPress={setMax} hitSlop={8} style={s.max}>
+            <Text style={[s.maxText, { color: accent }]}>MAX</Text>
+          </Pressable>
+        )}
+      </View>
+      {!!equiv && <Text style={s.fine}>{equiv}</Text>}
+      {overBalance && <Text style={s.err}>More than your balance.</Text>}
+
+      <View style={[s.quote, { borderLeftColor: accent }]}>
         <Text style={s.sub}>You receive (est.)</Text>
         <Text style={s.quoteBig}>
-          {quote.isFetching && !quote.data ? '…' : outUi != null ? `${outUi.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${mode === 'buy' ? report.symbol : 'SOL'}` : '—'}
+          {quote.isFetching && !quote.data ? '…' : outUi != null ? `${outUi.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${bull ? report.symbol : 'SOL'}` : '—'}
         </Text>
         {outUsd != null && <Text style={s.sub}>≈ {fmtUsd(outUsd)} at CoinGecko price</Text>}
         {quote.data?.router && <Text style={s.fine}>Best route: {quote.data.router} via Jupiter</Text>}
       </View>
 
       <Text style={s.sub}>
-        {owner
-          ? `Balance: ${balance.data ? fromRaw(balance.data.raw, inDec) : '…'} ${mode === 'buy' ? 'SOL' : report.symbol}`
-          : 'Your wallet opens to connect, then to approve. One flow.'}
+        {owner ? `Balance: ${balance.data ? fromRaw(balance.data.raw, inDec) : '…'} ${baseSym}` : 'Your wallet opens to connect, then to approve. One flow.'}
       </Text>
 
       <GradientButton
-        label={noBalance ? `No ${report.symbol} to sell` : owner ? (mode === 'buy' ? 'Swap now' : 'Sell now') : 'Connect & swap'}
-        icon={mode === 'buy' ? 'flash' : 'trending-down'}
-        colors={mode === 'buy' ? G.buy : G.sell}
-        textColor={mode === 'buy' ? C.onLime : '#fff'}
+        label={noBalance ? `No ${report.symbol} to sell` : owner ? `${bull ? 'Bull' : 'Bear'} ${report.symbol}` : `Connect & ${bull ? 'Bull' : 'Bear'}`}
+        icon={bull ? 'flash' : 'trending-down'}
+        colors={bull ? G.buy : G.sell}
+        textColor={bull ? C.onLime : '#fff'}
         loading={swap.isPending}
-        disabled={noBalance || (mode === 'buy' && amount === 0n)}
+        disabled={noBalance || overBalance || amount === 0n}
         onPress={() => swap.mutate({ inputMint, outputMint, amount })}
       />
 
@@ -124,10 +215,14 @@ const s = StyleSheet.create({
   warnBox: { flexDirection: 'row', gap: 8, alignItems: 'center', backgroundColor: '#FF3D3D18', borderRadius: 12, padding: 10 },
   warn: { color: C.danger, fontWeight: '700', flex: 1 },
   row: { flexDirection: 'row', gap: 8, flexWrap: 'wrap' },
-  chip: { borderWidth: 1.5, borderColor: C.border, borderRadius: 14, paddingVertical: 10, paddingHorizontal: 14, backgroundColor: C.card },
-  chipOn: { backgroundColor: C.accent, borderColor: C.accent },
-  chipText: { color: C.text, fontWeight: '800' },
-  quote: { backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 2, borderLeftWidth: 3, borderLeftColor: C.blue },
+  inputRow: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.card, borderRadius: 16, borderWidth: 1.5, borderColor: C.border, paddingLeft: 12, gap: 6 },
+  input: { flex: 1, color: C.text, fontSize: 18, fontWeight: '800', paddingVertical: 12 },
+  units: { flexDirection: 'row', backgroundColor: C.cardAlt, borderRadius: 10, padding: 3, gap: 3 },
+  unit: { borderRadius: 8, paddingHorizontal: 9, paddingVertical: 6, maxWidth: 84 },
+  unitText: { color: C.sub, fontWeight: '900', fontSize: 12 },
+  max: { paddingHorizontal: 10, paddingVertical: 12 },
+  maxText: { fontWeight: '900', fontSize: 12 },
+  quote: { backgroundColor: C.card, borderRadius: 16, padding: 14, gap: 2, borderLeftWidth: 3 },
   quoteBig: { color: C.text, fontSize: 24, fontWeight: '900' },
   err: { color: C.danger },
   okBox: { flexDirection: 'row', gap: 6, alignItems: 'center' },

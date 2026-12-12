@@ -1,6 +1,10 @@
 package expo.modules.shareintent
 
+import android.content.ClipData
 import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import java.io.File
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -23,6 +27,30 @@ class ShareIntentModule : Module() {
       val text = extractText(intent)
       if (text != null) consume(intent)
       return@Function text
+    }
+
+    /**
+     * Share the verdict image AND a caption in ONE share (expo-sharing can only send the file).
+     * The PNG is copied into cache/solseek-share/ and exposed through SolSeek's own FileProvider.
+     */
+    Function("shareImage") { fileUri: String, text: String, title: String ->
+      val activity = appContext.currentActivity ?: throw IllegalStateException("no_activity")
+      val src = File(Uri.parse(fileUri).path ?: fileUri)
+      val dir = File(activity.cacheDir, "solseek-share").apply { mkdirs() }
+      val out = File(dir, "solseek-verdict.png")
+      src.copyTo(out, overwrite = true)
+      val uri = FileProvider.getUriForFile(activity, activity.packageName + ".solseekshare", out)
+      val send = Intent(Intent.ACTION_SEND).apply {
+        type = "image/png"
+        putExtra(Intent.EXTRA_STREAM, uri)
+        putExtra(Intent.EXTRA_TEXT, text)
+        putExtra(Intent.EXTRA_SUBJECT, title)
+        clipData = ClipData.newRawUri(title, uri)
+        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      }
+      val chooser = Intent.createChooser(send, title).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      activity.startActivity(chooser)
+      return@Function true
     }
 
     OnNewIntent { intent ->

@@ -47,7 +47,7 @@ function ThemeSwitcherItem({
   label: string
   onPress(): void
 }) {
-  const color = isSelected ? '#208AEF' : '#737373'
+  const color = isSelected ? '#B8FF2C' : '#737373'
 
   return (
     <Pressable

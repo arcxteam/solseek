@@ -145,7 +145,7 @@ export interface CryptoRow {
 
 export type CryptoList = 'majors' | 'trending' | 'new'
 
-// Verified with the CoinGecko API on 11 Dec 2026 (tokens/multi returned all of them).
+// Verified with the CoinGecko API on 11-12 Dec 2026 (tokens/multi returned all of them).
 const MAJORS = [
   'So11111111111111111111111111111111111111112', // SOL
   'JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN', // JUP
@@ -154,8 +154,8 @@ const MAJORS = [
   'EKpQGSJtjMFqKZ9KQanSqYXRcF8fBopzLHYxdM65zcjm', // WIF
   '6p6xgHyF7AeE6TZkSmFsko444wqoP15icUSqi2jfGiPN', // TRUMP
   '2zMMhcVQEXDtdE6vsFS7S7D5oUodfJHE8vd1gnBouauv', // PENGU
-  'jtojtomepa8beP8AuQc6eXt5FriJwfFMwQx2v2f9mCL', // JTO
-  'HZ1JovNiVvGrGNiiYvEozEVgZ58xaU3RKwX8eACQBCt3', // PYTH
+  'pumpCmXqMfrsAkQ5r49WcJnRayYRqmXz6ae8H7H9Dfn', // PUMP (pump.fun) — verified 12 Dec 2026
+  'METvsvVRapdj9cFLzq4Tr43xK4tAjQfwX76z3n6mWQL', // MET (Meteora) — verified 12 Dec 2026
   '4k3Dyjzvzp8eMZWUXbBCjEvwSkkk59S5iCNLY3QrkX6R', // RAY
 ]
 const STABLES = new Set(['EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', 'CASHx9KJUStyftLFWGvEVf59SGeG9sh5FfcnZMVPCASH'])

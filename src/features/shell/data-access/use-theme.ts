@@ -46,8 +46,8 @@ export function setTheme(theme: Theme) {
 
 export function useTheme(): UseThemeResult {
   const { hasAdaptiveThemes, theme } = useUniwind()
-  const isDark = theme === 'dark'
-  const isLight = theme === 'light'
+  const isDark = true // SolSeek: dark only
+  const isLight = false // SolSeek: dark only
   const backgroundColor = isLight ? BG_LIGHT : BG_DARK
   const foregroundColor = isLight ? FG_LIGHT : FG_DARK
   const mutedColor = isLight ? MUTED_LIGHT : MUTED_DARK

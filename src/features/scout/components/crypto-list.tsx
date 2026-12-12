@@ -9,6 +9,8 @@ import { tap } from '../haptics'
 import { C, G } from '../theme'
 import type { CryptoList as ListKey, CryptoRow } from '../types'
 import { useLivePrices } from '../use-live-prices'
+import { useRefreshOnFocus, useScreenFocused } from '../use-refresh-on-focus'
+import { LiveNumber } from './live-number'
 import { Attribution } from './attribution'
 import { ReportSkeleton } from './skeleton'
 import { Badge, Card, Segmented } from './ui'
@@ -22,16 +24,19 @@ function liq(l: number | null) {
 
 /**
  * Solana crypto markets (Markets tab when mode = Crypto).
- *   Top Solana → SOL, JUP, SKR, BONK, WIF, TRUMP, PENGU, JTO, PYTH, RAY
+ *   Top Solana → SOL, JUP, SKR, BONK, WIF, TRUMP, PENGU, PUMP, MET, RAY
  *   Trending   → GeckoTerminal trending pools on Solana
  *   New        → newest pools (highest rug risk; every row opens the full risk verdict)
- * Tap a row → full SolSeek verdict with Watch / Buy / Sell. "Buy" opens the buy sheet directly.
+ * Tap a row → full SolSeek verdict with SeekMe / Bull / Bear. "Bull" opens the buy sheet directly.
+ * Prices tick live: socket ticks are buffered and drawn every 5s with rolling digits (paused when hidden).
  */
 export function CryptoList({ onLive }: { onLive?: (live: boolean) => void }) {
   const [list, setList] = useState<ListKey>('majors')
   const q = useQuery({ queryKey: ['crypto', list], queryFn: () => fetchCrypto(list), staleTime: 15_000, refetchInterval: list === 'new' ? 20_000 : 45_000 })
   const rows = q.data ?? []
-  const { ticks, live } = useLivePrices(rows.slice(0, 30).map((r) => r.address))
+  const focused = useScreenFocused()
+  useRefreshOnFocus(q.refetch)
+  const { ticks, live } = useLivePrices(rows.slice(0, 30).map((r) => r.address), { flushMs: 5000, enabled: focused })
   useEffect(() => onLive?.(live), [live, onLive])
 
   return (
@@ -86,12 +91,12 @@ function Row({ r, rank, list, live }: { r: CryptoRow; rank: number; list: ListKe
         </View>
       </View>
       <View style={{ alignItems: 'flex-end' }}>
-        <Text style={s.price}>{fmtUsd(price)}</Text>
+        <LiveNumber value={price} style={s.price} />
         <Text style={{ color: up ? C.lime : C.danger, fontWeight: '800', fontSize: 12 }}>{fmtPct(r.change24hPct)}</Text>
       </View>
       <Pressable onPress={() => open('buy')} hitSlop={6}>
         <LinearGradient colors={G.lime} style={s.buy}>
-          <Text style={s.buyText}>Buy</Text>
+          <Text style={s.buyText}>Bull</Text>
         </LinearGradient>
       </Pressable>
     </Pressable>
@@ -107,7 +112,7 @@ const s = StyleSheet.create({
   sym: { color: C.text, fontWeight: '900', fontSize: 15 },
   meta: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 3 },
   age: { color: C.sub, fontSize: 11 },
-  price: { color: C.text, fontWeight: '900' },
+  price: { color: C.text, fontWeight: '900', fontSize: 14 },
   buy: { borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
   buyText: { color: C.onLime, fontWeight: '900', fontSize: 12 },
   warnText: { color: C.text, fontSize: 13, lineHeight: 18 },

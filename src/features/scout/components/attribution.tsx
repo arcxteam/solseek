@@ -1,4 +1,4 @@
-import { Image, Linking, Pressable, StyleSheet, Text } from 'react-native'
+import { Image, Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { C } from '../theme'
 
 /*
@@ -30,6 +30,7 @@ export function attributionPrefix(kind: 'price' | 'onchain') {
 
 const LINKS = {
   price: 'https://www.coingecko.com/?utm_source=solseek&utm_medium=referral',
+  api: 'https://www.coingecko.com/en/api?utm_source=solseek&utm_medium=referral',
   onchain: 'https://www.geckoterminal.com/?utm_source=solseek&utm_medium=referral',
 }
 
@@ -49,7 +50,24 @@ export function Attribution({ kind = 'onchain', align = 'center' }: { kind?: 'on
   )
 }
 
+/**
+ * Footer used where both kinds of data appear (Home, Markets, Portfolio): CoinGecko for prices / market data,
+ * GeckoTerminal for on-chain data, exactly as the CoinGecko attribution guide splits them.
+ */
+export function AttributionFooter() {
+  return (
+    <View style={s.footer}>
+      <Attribution kind="price" />
+      <Attribution kind="onchain" />
+      <Pressable onPress={() => Linking.openURL(LINKS.api)} accessibilityRole="link">
+        <Text style={s.t}>Powered by CoinGecko API</Text>
+      </Pressable>
+    </View>
+  )
+}
+
 const s = StyleSheet.create({
+  footer: { alignItems: 'center', gap: 0, marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginVertical: 8 },
   t: { color: C.sub, fontSize: 11 },
   word: { color: C.lime, fontWeight: '900' },

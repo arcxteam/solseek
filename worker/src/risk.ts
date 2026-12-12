@@ -30,7 +30,9 @@ export function scoreRisk(r: Omit<Report, 'risk'>): Report['risk'] {
   const top10 = r.holders.top10Pct
   // Verified, high-score tokens (e.g. JUP: top 10 = 65%) usually hold supply in treasury/locker/exchange wallets.
   const established = s.gtVerified === true && (s.gtScore ?? 0) >= 80 && (r.liquidityUsd ?? 0) >= 1_000_000
-  if (top10 != null && established && top10 >= 30) {
+  if (top10 != null && s.rwa && top10 >= 30) {
+    add(3, 'info', `Top 10 wallets hold ${top10.toFixed(0)}%`, 'Tokenized asset: most supply sits with the issuer and its custodian, which is normal. The real risk is the issuer, not a rug.')
+  } else if (top10 != null && established && top10 >= 30) {
     add(5, 'info', `Top 10 wallets hold ${top10.toFixed(0)}%`, 'Likely treasury, locker or exchange wallets for an established, verified token. Check the Holders tab.')
   } else if (top10 != null) {
     if (top10 >= 50) add(20, 'high', `Top 10 wallets hold ${top10.toFixed(0)}%`, 'A handful of wallets can crash the price by selling.')
@@ -65,6 +67,7 @@ export function scoreRisk(r: Omit<Report, 'risk'>): Report['risk'] {
 
   if (s.onBondingCurve) add(10, 'medium', 'Still on the launchpad curve', 'Not graduated to a DEX pool yet. Price is set by the bonding curve.')
   if (s.gtScore != null && s.gtScore < 30) add(10, 'medium', `Low GeckoTerminal score (${s.gtScore.toFixed(0)})`, 'Weak signals across pool, transactions, holders and info.')
+  if (s.rwa) reasons.push({ severity: 'good', title: 'Tokenized real-world asset', detail: 'Listed by CoinGecko as a tokenized stock, ETF or commodity, backed 1:1 by the issuer.' })
   if (s.gtVerified) reasons.push({ severity: 'good', title: 'GeckoTerminal verified', detail: 'Token info has been verified on GeckoTerminal.' })
 
   score = Math.min(100, score)

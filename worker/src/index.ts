@@ -1,6 +1,8 @@
 import { getQuotes, getReport, resolveAddress } from './coingecko'
 import { BASE58, type Env, HttpError, json, SOL_MINT } from './env'
 import { cryptoMarkets, type CryptoList, liveCoins, solanaStocks } from './markets'
+import { getPortfolio } from './portfolio'
+import { sharePage } from './share-page'
 import { issueNonce, verifySeeker, verifySession } from './siws'
 import { streamRelay } from './stream'
 
@@ -23,6 +25,10 @@ export default {
       }
       if (req.method === 'GET' && path === '/v1/stocks') return cached(req, ctx, 120, async () => json({ assets: await solanaStocks(env) }))
 
+      // --- Shared verdict landing page (link inside every shared verdict) -------------
+      const t = path.match(/^\/t\/([1-9A-HJ-NP-Za-km-z]{32,44})$/)
+      if (req.method === 'GET' && t) return cached(req, ctx, 60, () => sharePage(env, t[1]))
+
       // --- CoinGecko-backed routes -------------------------------------------------
       if (req.method === 'GET' && path === '/v1/resolve') {
         const q = (url.searchParams.get('q') ?? '').trim()
@@ -44,6 +50,10 @@ export default {
         if (list.length > 30) throw new HttpError(400, 'max_30_addresses')
         return json({ quotes: await getQuotes(env, [...new Set(list)]) })
       }
+
+      // --- Portfolio (CoinGecko Onchain Wallets: balances + PnL) ---------------------
+      const port = path.match(/^\/v1\/wallet\/([1-9A-HJ-NP-Za-km-z]{32,44})\/portfolio$/)
+      if (req.method === 'GET' && port) return cached(req, ctx, 30, async () => json(await getPortfolio(env, port[1])))
 
       // --- Wallet balance via server-side mainnet RPC (keeps RPC key out of the APK) ---
       const bal = path.match(/^\/v1\/wallet\/([1-9A-HJ-NP-Za-km-z]{32,44})\/balance$/)

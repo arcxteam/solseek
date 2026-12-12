@@ -83,7 +83,7 @@ export function WatchPanel({ report, onClose }: { report: Report; onClose: () =>
           Free watchlist holds {MAX_FREE_WATCH} tokens. Sign in with a Seeker to watch up to {MAX_SEEKER_WATCH}.
         </Text>
       ) : (
-        <GradientButton label={existing ? 'Update alerts' : 'Watch & alert me'} icon="notifications" colors={G.lime} disabled={nothingOn} onPress={save} />
+        <GradientButton label={existing ? 'Update SeekMe' : 'SeekMe & alert me'} shake icon="notifications" colors={G.lime} disabled={nothingOn} onPress={save} />
       )}
       {existing && (
         <GhostButton

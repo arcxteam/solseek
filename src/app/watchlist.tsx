@@ -19,7 +19,7 @@ export default function WatchlistScreen() {
   return (
     <ScrollView style={{ backgroundColor: C.bg }} contentContainerStyle={s.wrap}>
       <Stack.Screen options={{ title: 'Watchlist' }} />
-      {list.length === 0 && <Text style={s.sub}>Nothing watched yet. Scan a token and tap 🔔 Watch.</Text>}
+      {list.length === 0 && <Text style={s.sub}>Nothing watched yet. Scan a token and tap 🔔 SeekMe.</Text>}
       {list.map((w) => {
         const q = quotes.data?.[w.address]
         const price = q?.priceUsd ?? w.lastPriceUsd ?? null

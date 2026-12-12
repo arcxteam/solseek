@@ -49,6 +49,7 @@ export interface Report {
     gtScore: number | null
     gtVerified: boolean | null
     onBondingCurve: boolean | null
+    rwa: boolean
   }
   holders: {
     count: number | null

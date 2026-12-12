@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons'
 import { LinearGradient } from 'expo-linear-gradient'
-import type { ReactNode } from 'react'
-import { ActivityIndicator, Pressable, StyleSheet, Text, type ViewStyle } from 'react-native'
+import { type ReactNode, useEffect, useRef } from 'react'
+import { ActivityIndicator, Animated, Easing, Pressable, StyleSheet, Text, type ViewStyle } from 'react-native'
 import { tap } from '../haptics'
 import { C, G, type Gradient } from '../theme'
 
@@ -16,9 +16,11 @@ interface Props {
   style?: ViewStyle
   big?: boolean
   children?: ReactNode
+  /** Bell-style wiggle every `shakeEveryMs` (SeekMe buttons). */
+  shake?: boolean
 }
 
-export function GradientButton({ label, onPress, icon, colors = G.lime, textColor = C.onLime, loading, disabled, style, big }: Props) {
+export function GradientButton({ label, onPress, icon, colors = G.lime, textColor = C.onLime, loading, disabled, style, big, shake }: Props) {
   return (
     <Pressable
       onPress={() => {
@@ -35,7 +37,7 @@ export function GradientButton({ label, onPress, icon, colors = G.lime, textColo
           <ActivityIndicator color={textColor} />
         ) : (
           <>
-            {icon && <Ionicons name={icon} size={big ? 26 : 18} color={textColor} />}
+            {icon && (shake ? <ShakeIcon name={icon} size={big ? 26 : 18} color={textColor} /> : <Ionicons name={icon} size={big ? 26 : 18} color={textColor} />)}
             <Text style={[s.text, big && s.bigText, { color: textColor }]}>{label}</Text>
           </>
         )}
@@ -44,7 +46,7 @@ export function GradientButton({ label, onPress, icon, colors = G.lime, textColo
   )
 }
 
-export function GhostButton({ label, onPress, icon, color = C.text, style }: Pick<Props, 'label' | 'onPress' | 'icon' | 'style'> & { color?: string }) {
+export function GhostButton({ label, onPress, icon, color = C.text, style, shake }: Pick<Props, 'label' | 'onPress' | 'icon' | 'style' | 'shake'> & { color?: string }) {
   return (
     <Pressable
       onPress={() => {
@@ -54,9 +56,38 @@ export function GhostButton({ label, onPress, icon, color = C.text, style }: Pic
       style={({ pressed }) => [s.ghost, { opacity: pressed ? 0.7 : 1 }, style]}
       accessibilityRole="button"
     >
-      {icon && <Ionicons name={icon} size={18} color={color} />}
-      <Text style={[s.text, { color }]}>{label}</Text>
+      {icon && (shake ? <ShakeIcon name={icon} size={18} color={color} /> : <Ionicons name={icon} size={18} color={color} />)}
+      <Text style={[s.text, { color }]} numberOfLines={1}>
+        {label}
+      </Text>
     </Pressable>
+  )
+}
+
+type IconName = keyof typeof Ionicons.glyphMap
+
+/**
+ * Icon that rings like a bell: a quick wiggle shortly after it appears, then every 30s.
+ * Native driver + one Animated.Value, so it costs nothing while idle.
+ */
+export function ShakeIcon({ name, size, color, everyMs = 30_000 }: { name: IconName; size: number; color: string; everyMs?: number }) {
+  const r = useRef(new Animated.Value(0)).current
+  useEffect(() => {
+    const ring = Animated.sequence([
+      ...[-1, 1, -0.8, 0.8, -0.5, 0.5, 0].map((v) => Animated.timing(r, { toValue: v, duration: 70, easing: Easing.linear, useNativeDriver: true })),
+    ])
+    const loop = Animated.loop(Animated.sequence([ring, Animated.delay(everyMs)]))
+    const first = setTimeout(() => loop.start(), 1200)
+    return () => {
+      clearTimeout(first)
+      loop.stop()
+    }
+  }, [r, everyMs])
+  const rotate = r.interpolate({ inputRange: [-1, 1], outputRange: ['-18deg', '18deg'] })
+  return (
+    <Animated.View style={{ transform: [{ translateY: -size * 0.3 }, { rotate }, { translateY: size * 0.3 }] }}>
+      <Ionicons name={name} size={size} color={color} />
+    </Animated.View>
   )
 }
 
