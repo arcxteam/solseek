@@ -48,7 +48,7 @@ export const executeOrder = (p: { signedTransaction: string; requestId: string }
 export const siwsNonce = () => api<Record<string, string>>('/v1/siws/nonce', { method: 'POST' })
 
 export const siwsVerify = (p: { address: string; nonce: string; signature: number[]; signedMessage: number[] }) =>
-  api<{ address: string; seeker: boolean; devices: number; devAllowlisted: boolean; session: string }>('/v1/siws/verify', {
+  api<{ address: string; seeker: boolean; sgtChecked?: boolean; devices: number; devAllowlisted: boolean; session: string }>('/v1/siws/verify', {
     method: 'POST',
     body: JSON.stringify(p),
   })

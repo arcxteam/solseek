@@ -12,6 +12,8 @@ export interface Session {
   token: string
   seeker: boolean
   devAllowlisted: boolean
+  /** false when no Solana RPC answered, so the Seeker check still has to be done ('Check again'). */
+  sgtChecked?: boolean
   verifiedAt: number
 }
 
@@ -52,7 +54,7 @@ export function useSignIn() {
           signedMessage: Array.from(output.signedMessage as Uint8Array),
         })
         if (res.session) {
-          sessionStore.set({ address: res.address, token: res.session, seeker: res.seeker, devAllowlisted: res.devAllowlisted, verifiedAt: Date.now() })
+          sessionStore.set({ address: res.address, token: res.session, seeker: res.seeker, devAllowlisted: res.devAllowlisted, sgtChecked: res.sgtChecked !== false, verifiedAt: Date.now() })
         }
         return res
       }),

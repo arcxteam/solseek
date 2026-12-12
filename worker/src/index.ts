@@ -1,7 +1,8 @@
-import { getQuotes, getReport, resolveAddress } from './coingecko'
+import { cg, getQuotes, getReport, resolveAddress } from './coingecko'
 import { BASE58, type Env, HttpError, json, SOL_MINT } from './env'
 import { cryptoMarkets, type CryptoList, liveCoins, solanaStocks } from './markets'
 import { getPortfolio } from './portfolio'
+import { rpcCall, rpcHealth } from './rpc'
 import { sharePage } from './share-page'
 import { issueNonce, verifySeeker, verifySession } from './siws'
 import { streamRelay } from './stream'
@@ -13,7 +14,10 @@ export default {
     const url = new URL(req.url)
     const path = url.pathname
     try {
-      if (req.method === 'GET' && path === '/health') return json({ ok: true })
+      if (req.method === 'GET' && path === '/') return json({ name: 'SolSeek API', ok: true, app: 'https://github.com/arcxteam/solseek' })
+      if (req.method === 'GET' && path === '/health') {
+        return json(url.searchParams.get('rpc') === '1' ? { ok: true, rpc: await rpcHealth(env) } : { ok: true })
+      }
 
       // --- Live data: WebSocket relay, animated coins, tokenized stocks --------------
       if (path === '/v1/stream') return streamRelay(req, env)
@@ -126,30 +130,35 @@ async function cached(req: Request, ctx: ExecutionContext, ttl: number, make: ()
   return res
 }
 
-async function rpc(env: Env, method: string, params: unknown[]) {
-  const res = await fetch(env.SOLANA_MAINNET_RPC_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  })
-  const j = (await res.json()) as { result?: any; error?: unknown }
-  if (!res.ok || j.error) throw new HttpError(502, 'rpc_error')
-  return j.result
-}
+const NATIVE_SOL = '11111111111111111111111111111111'
 
+/**
+ * Balance of one mint. 1st: Solana RPC (exact, real-time). If every RPC endpoint fails, fall back to
+ * CoinGecko Onchain Wallets balances (same numbers the Portfolio uses, refreshed by CoinGecko every few minutes).
+ */
 async function walletBalance(env: Env, owner: string, mint: string) {
-  if (mint === SOL_MINT) {
-    const r = await rpc(env, 'getBalance', [owner, { commitment: 'confirmed' }])
-    return { mint, raw: String(r.value), decimals: 9 }
+  try {
+    if (mint === SOL_MINT) {
+      const r = await rpcCall(env, 'getBalance', [owner, { commitment: 'confirmed' }])
+      return { mint, raw: String(r.value), decimals: 9, source: 'rpc' }
+    }
+    // Both token programs (classic SPL + Token-2022, e.g. xStocks) via the mint filter.
+    const r = await rpcCall(env, 'getTokenAccountsByOwner', [owner, { mint }, { encoding: 'jsonParsed', commitment: 'confirmed' }])
+    let raw = 0n
+    let decimals = 0
+    for (const acc of r.value ?? []) {
+      const ta = acc.account?.data?.parsed?.info?.tokenAmount
+      if (!ta) continue
+      raw += BigInt(ta.amount)
+      decimals = ta.decimals
+    }
+    return { mint, raw: raw.toString(), decimals, source: 'rpc' }
+  } catch {
+    const bal = await cg(env, `/onchain/wallets/${owner}/balances`, { networks: 'solana' })
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const list = (bal?.data?.attributes?.balances ?? []) as any[]
+    const want = mint === SOL_MINT ? NATIVE_SOL : mint
+    const b = list.find((x) => x.address === want)
+    return { mint, raw: String(b?.balance_raw ?? '0'), decimals: Number(b?.decimals ?? (mint === SOL_MINT ? 9 : 0)), source: 'coingecko' }
   }
-  const r = await rpc(env, 'getTokenAccountsByOwner', [owner, { mint }, { encoding: 'jsonParsed', commitment: 'confirmed' }])
-  let raw = 0n
-  let decimals = 0
-  for (const acc of r.value ?? []) {
-    const ta = acc.account?.data?.parsed?.info?.tokenAmount
-    if (!ta) continue
-    raw += BigInt(ta.amount)
-    decimals = ta.decimals
-  }
-  return { mint, raw: raw.toString(), decimals }
 }

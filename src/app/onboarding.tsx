@@ -5,6 +5,7 @@ import { router, Stack } from 'expo-router'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Animated, Easing, FlatList, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { walletError } from '@/features/scout/wallet-errors'
 import { fetchLiveCoins } from '@/features/scout/api'
 import { attributionPrefix, BrandLogo } from '@/features/scout/components/attribution'
 import { GhostButton, GradientButton } from '@/features/scout/components/buttons'
@@ -326,7 +327,8 @@ export default function Onboarding() {
                     success()
                     toast(r.seeker ? 'Seeker verified' : 'Wallet connected', { body: 'Signed in with Solana. No SOL spent.' })
                   },
-                  onError: () => toast('Sign-in cancelled', { kind: 'warn', body: 'You can try again any time.' }),
+                  // Show the real reason (declined, wallet closed early, no internet...) instead of always 'cancelled'.
+                  onError: (e) => toast('Sign-in did not finish', { kind: 'warn', body: walletError(e).message }),
                 })
               }
             />
@@ -368,10 +370,11 @@ const st = StyleSheet.create({
   progress: { flexDirection: 'row', gap: 6, paddingHorizontal: 24, marginTop: 16 },
   seg: { flex: 1, height: 4, borderRadius: 2, backgroundColor: C.border, overflow: 'hidden' },
   segFill: { height: 4, backgroundColor: C.lime },
-  slide: { paddingHorizontal: 26, paddingTop: 14, gap: 10 },
+  // Icon, title and text centered, in line with the Connect wallet button below.
+  slide: { paddingHorizontal: 26, paddingTop: 14, gap: 10, alignItems: 'center' },
   iconWrap: { width: 58, height: 58, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  title: { color: C.text, fontSize: 27, fontWeight: '900', letterSpacing: -0.6 },
-  body: { color: C.sub, fontSize: 15, lineHeight: 21 },
+  title: { color: C.text, fontSize: 27, fontWeight: '900', letterSpacing: -0.6, textAlign: 'center' },
+  body: { color: C.sub, fontSize: 15, lineHeight: 21, textAlign: 'center' },
   bottom: { paddingHorizontal: 22, paddingBottom: 30, gap: 10, marginTop: 'auto' },
   fine: { color: C.sub, fontSize: 12, textAlign: 'center' },
   done: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },

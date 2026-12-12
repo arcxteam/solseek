@@ -2,6 +2,7 @@ import { getSeekerGenesisTokens } from '@solana-mobile/skr-genesis-token'
 import { address as toAddress, createSolanaRpc, getBase58Encoder } from '@solana/kit'
 import { verifySignIn } from '@solana/wallet-standard-util'
 import { BASE58, type Env, HttpError } from './env'
+import { rpcHost, rpcUrls } from './rpc'
 
 const SESSION_TTL_S = 7 * 24 * 3600
 
@@ -116,25 +117,33 @@ export async function verifySeeker(env: Env, body: VerifyBody) {
   if (!ok) throw new HttpError(401, 'signature_invalid')
 
   let mints: string[] = []
+  let sgtChecked = true
   const devAllow = (env.SGT_DEV_ALLOWLIST ?? '').split(',').map((s) => s.trim()).filter(Boolean)
   if (devAllow.includes(address)) {
     mints = ['DEV_ALLOWLIST']
   } else {
-    try {
-      const rpc = createSolanaRpc(env.SOLANA_MAINNET_RPC_URL)
-      const tokens = await getSeekerGenesisTokens(rpc, toAddress(address))
-      mints = tokens.map((t) => String(t.mint))
-    } catch {
-      // An RPC outage must not read as "you don't own a Seeker".
-      throw new HttpError(503, 'rpc_unavailable')
+    sgtChecked = false
+    for (const url of rpcUrls(env)) {
+      try {
+        const tokens = await Promise.race([
+          getSeekerGenesisTokens(createSolanaRpc(url), toAddress(address)),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout')), 8000)),
+        ])
+        mints = tokens.map((t) => String(t.mint))
+        sgtChecked = true
+        break
+      } catch (e) {
+        console.log(`sgt check failed on ${rpcHost(url)}:`, String((e as Error)?.message ?? e))
+      }
     }
   }
 
-  // Everyone who proves wallet control gets a session (judges can sign in with no SOL and no Seeker).
-  // The seeker flag inside the signed token is what unlocks Seeker-only data.
+  // Proving wallet control is enough for a session (judges sign in with no SOL and no Seeker).
+  // If no RPC answered, sign-in still succeeds; the Seeker check is just reported as not done
+  // (sgtChecked=false) and the app offers "Check again". An outage never reads as "no Seeker".
   const seeker = mints.length > 0
   const session = await signSession(env, address, seeker)
-  return { address, seeker, devices: mints.length, devAllowlisted: mints[0] === 'DEV_ALLOWLIST', session }
+  return { address, seeker, sgtChecked, devices: mints.length, devAllowlisted: mints[0] === 'DEV_ALLOWLIST', session }
 }
 
 // ---- Minimal HMAC session token: base64url(payload).base64url(hmac) ----

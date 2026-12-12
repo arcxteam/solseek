@@ -5,7 +5,7 @@ import * as Clipboard from 'expo-clipboard'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Redirect, router, useFocusEffect } from 'expo-router'
 import { useCallback, useRef, useState } from 'react'
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { fetchQuotes } from '../api'
 import { fmtPct, fmtUsd, shortAddr } from '../format'
@@ -20,6 +20,7 @@ import { useRefreshOnFocus } from '../use-refresh-on-focus'
 import { walletError } from '../wallet-errors'
 import { AttributionFooter } from './attribution'
 import { toast } from './toast'
+import { WalletSheet } from './wallet-sheet'
 import { GradientButton } from './buttons'
 import { PortfolioCard } from './portfolio-card'
 import { Badge, Card, CardTitle, ToggleRow } from './ui'
@@ -47,6 +48,7 @@ export function ScoutHome() {
   const { account, connect } = mw
   const disconnect = (mw as unknown as { disconnect?: () => Promise<void> }).disconnect
   const [showAll, setShowAll] = useState(false)
+  const [sheet, setSheet] = useState(false)
   const usedClip = useRef<string | null>(null) // an address already opened from the clipboard is not offered again
 
   const skr = useQuery({ queryKey: ['skr'], queryFn: () => fetchQuotes([SKR_MINT]).then((q) => q[SKR_MINT] ?? null), staleTime: 60_000 })
@@ -77,27 +79,17 @@ export function ScoutHome() {
   function walletMenu() {
     tap()
     if (!account) return connect().catch((e) => toast('Wallet', { kind: 'error', body: walletError(e).message }))
-    const addr = account.address.toString()
-    Alert.alert(shortAddr(addr), 'Connected wallet', [
-      {
-        text: 'Copy address',
-        onPress: () => Clipboard.setStringAsync(addr).then(() => (success(), toast('Address copied', { kind: 'info', icon: 'copy' }))),
-      },
-      { text: 'Portfolio', onPress: () => router.push('/portfolio') },
-      {
-        text: 'Disconnect',
-        style: 'destructive',
-        onPress: () =>
-          Promise.resolve(disconnect?.())
-            .then(() => {
-              signOut()
-              toast('Wallet disconnected', { kind: 'info', body: 'Tap Connect to use a wallet again.', icon: 'log-out' })
-            })
-            .catch(() => {}),
-      },
-      { text: 'Cancel', style: 'cancel' },
-    ])
+    setSheet(true)
   }
+  const walletAddr = account?.address?.toString() ?? ''
+  const copyAddr = () => Clipboard.setStringAsync(walletAddr).then(() => (success(), toast('Address copied', { kind: 'info', icon: 'copy' })))
+  const doDisconnect = () =>
+    Promise.resolve(disconnect?.())
+      .then(() => {
+        signOut()
+        toast('Wallet disconnected', { kind: 'info', body: 'Tap Connect to use a wallet again.', icon: 'log-out' })
+      })
+      .catch(() => {})
 
   if (!onboarded) return <Redirect href="/onboarding" />
 
@@ -183,23 +175,30 @@ export function ScoutHome() {
       <LinearGradient colors={G.seeker} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.seeker}>
         <CardTitle
           icon="phone-portrait"
-          color={C.purple}
+          color={C.lime}
           title={session?.seeker ? 'Seeker mode' : 'Seeker perks'}
           right={session ? <Badge label={session.seeker ? 'VERIFIED' : 'SIGNED IN'} color={session.seeker ? C.lime : C.blue} /> : undefined}
         />
         <Text style={s.sub}>
           {session?.seeker
             ? `Deep scans with top 40 holders, PnL and .skr names. Watch up to 30 tokens.${session.devAllowlisted ? ' (dev allowlist)' : ''}`
-            : session
-              ? 'No Seeker Genesis Token in this wallet, so deep scans stay locked.'
+            : session?.sgtChecked === false
+              ? 'Signed in. Solana was busy, so we could not check for a Seeker Genesis Token yet.'
+              : session
+                ? 'No Seeker Genesis Token in this wallet, so deep scans stay locked.'
               : 'Sign one message with your wallet (free, no SOL). Our server checks the signature, then looks for your Seeker Genesis Token on mainnet.'}
         </Text>
         {!session ? (
           <GradientButton label="Sign in & verify Seeker" icon="shield-checkmark" colors={G.purple} textColor="#fff" loading={signIn.isPending} onPress={() => signIn.mutate()} />
         ) : (
-          <Pressable onPress={signOut}>
-            <Text style={s.link}>Sign out</Text>
-          </Pressable>
+          <View style={{ gap: 8 }}>
+            {session.sgtChecked === false && (
+              <GradientButton label="Check Seeker again" icon="refresh" colors={G.purple} textColor="#fff" loading={signIn.isPending} onPress={() => signIn.mutate()} />
+            )}
+            <Pressable onPress={signOut}>
+              <Text style={s.link}>Sign out</Text>
+            </Pressable>
+          </View>
         )}
         {signIn.isError && <Text style={s.err}>{walletError(signIn.error).message}</Text>}
 
@@ -240,7 +239,7 @@ export function ScoutHome() {
       {/* Recent scans */}
       {recent.length > 0 && (
         <Card accent={[C.purple, C.blue]}>
-          <CardTitle icon="time" color={C.blue} title="Recent scans" right={<Text style={s.small}>{recent.length}</Text>} />
+          <CardTitle icon="time" color={C.lime} title="Recent scans" right={<Text style={s.small}>{recent.length}</Text>} />
           {(showAll ? recent : recent.slice(0, RECENT_VISIBLE)).map((r) => {
             const lvl = LEVEL[r.riskLevel as keyof typeof LEVEL]
             return (
@@ -275,8 +274,8 @@ export function ScoutHome() {
       <Card accent={[C.blue, C.purple]}>
         <CardTitle icon="options" color={C.blue} title="Preferences" />
         <ToggleRow icon="notifications" color={C.lime} label="Watchlist alerts" hint="Every 60s in app, ~15 min in background" value={prefs.alerts} onChange={(v) => setPref('alerts', v)} />
-        <ToggleRow icon="clipboard" color={C.purple} label="Clipboard detection" hint="Offer addresses you just copied" value={prefs.clipboard} onChange={(v) => setPref('clipboard', v)} />
-        <ToggleRow icon="pulse" color={C.blue} label="Haptic feedback" hint="Feel the verdict" value={prefs.haptics} onChange={(v) => setPref('haptics', v)} />
+        <ToggleRow icon="clipboard" color={C.lime} label="Clipboard detection" hint="Offer addresses you just copied" value={prefs.clipboard} onChange={(v) => setPref('clipboard', v)} />
+        <ToggleRow icon="pulse" color={C.lime} label="Haptic feedback" hint="Feel the verdict" value={prefs.haptics} onChange={(v) => setPref('haptics', v)} />
         <ToggleRow
           icon="sparkles"
           color={C.lime}
@@ -295,6 +294,16 @@ export function ScoutHome() {
       </Card>
 
       <AttributionFooter />
+      {account && (
+        <WalletSheet
+          address={walletAddr}
+          open={sheet}
+          onClose={() => setSheet(false)}
+          onCopy={copyAddr}
+          onPortfolio={() => router.push('/portfolio')}
+          onDisconnect={doDisconnect}
+        />
+      )}
     </ScrollView>
   )
 }

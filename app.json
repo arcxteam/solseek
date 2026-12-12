@@ -10,7 +10,8 @@
         "android.permission.SYSTEM_ALERT_WINDOW"
       ],
       "package": "fun.solseek.app",
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "versionCode": 201
     },
     "experiments": {
       "reactCompiler": true,
@@ -88,6 +89,7 @@
     "web": {
       "favicon": "./assets/images/favicon.png",
       "output": "static"
-    }
+    },
+    "version": "0.2.1"
   }
 }

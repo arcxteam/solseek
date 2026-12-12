@@ -5,6 +5,7 @@ import { Image, StyleSheet, Text, View } from 'react-native'
 import { fmtPct, fmtUsd, shortAddr } from '../format'
 import { C, LEVEL, SEV } from '../theme'
 import type { Report } from '../types'
+import { attributionPrefix, BrandLogo } from './attribution'
 import { RiskGauge } from './risk-gauge'
 
 interface Props {
@@ -71,10 +72,16 @@ export const VerdictCard = forwardRef<ComponentRef<typeof View>, Props>(function
         <Text style={s.brand}>
           <Text style={{ color: C.lime }}>SolSeek</Text>
         </Text>
-        {/* Text form of the attribution (the shared image can't carry a hyperlink). Both are guide phrases. */}
-        <View style={{ alignItems: 'flex-end' }}>
-          <Text style={s.attr}>On-chain data provided by GeckoTerminal</Text>
-          <Text style={s.attr}>Powered by CoinGecko API</Text>
+        {/* Official logos, same style as the in-app cards. The guide asks for its short phrase next to each logo. */}
+        <View style={s.attrCol}>
+          <View style={s.attrRow}>
+            <Text style={s.attr}>{attributionPrefix('onchain')}</Text>
+            <BrandLogo kind="onchain" height={13} />
+          </View>
+          <View style={s.attrRow}>
+            <Text style={s.attr}>{attributionPrefix('price')}</Text>
+            <BrandLogo kind="price" height={13} />
+          </View>
         </View>
       </View>
     </View>
@@ -96,5 +103,7 @@ const s = StyleSheet.create({
   sigText: { color: C.accent, fontSize: 12, flex: 1 },
   foot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 4 },
   brand: { fontWeight: '900', fontSize: 14 },
-  attr: { color: C.sub, fontSize: 10 },
+  attrCol: { alignItems: 'flex-end', gap: 4, flexShrink: 1 },
+  attrRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  attr: { color: C.sub, fontSize: 9.5 },
 })

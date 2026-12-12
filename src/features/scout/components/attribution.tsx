@@ -59,9 +59,6 @@ export function AttributionFooter() {
     <View style={s.footer}>
       <Attribution kind="price" />
       <Attribution kind="onchain" />
-      <Pressable onPress={() => Linking.openURL(LINKS.api)} accessibilityRole="link">
-        <Text style={s.t}>Powered by CoinGecko API</Text>
-      </Pressable>
     </View>
   )
 }

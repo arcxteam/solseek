@@ -42,7 +42,7 @@ export function TradePanel({ report, mode, onClose }: { report: Report; mode: 'b
 
   const inputMint = bull ? SOL_MINT : report.address
   const outputMint = bull ? report.address : SOL_MINT
-  const balance = useQuery({ enabled: !!owner, queryKey: ['balance', owner, inputMint], queryFn: () => fetchBalance(owner!, inputMint) })
+  const balance = useQuery({ enabled: !!owner, queryKey: ['balance', owner, inputMint], queryFn: () => fetchBalance(owner!, inputMint), staleTime: 10_000, retry: 2 })
   const solPx = useQuery({ queryKey: ['sol-price'], queryFn: () => fetchQuotes([SOL_MINT]).then((q) => q[SOL_MINT]?.priceUsd ?? null), staleTime: 30_000 })
   const inDec = balance.data?.decimals ?? (bull ? 9 : (report.decimals ?? 6))
   const baseSym = bull ? 'SOL' : report.symbol
@@ -181,9 +181,24 @@ export function TradePanel({ report, mode, onClose }: { report: Report; mode: 'b
         {quote.data?.router && <Text style={s.fine}>Best route: {quote.data.router} via Jupiter</Text>}
       </View>
 
-      <Text style={s.sub}>
-        {owner ? `Balance: ${balance.data ? fromRaw(balance.data.raw, inDec) : '…'} ${baseSym}` : 'Your wallet opens to connect, then to approve. One flow.'}
-      </Text>
+      {owner ? (
+        <Pressable onPress={() => balance.refetch()} style={s.balRow} hitSlop={6}>
+          <Ionicons name="wallet-outline" size={15} color={C.sub} />
+          <Text style={s.sub}>
+            Balance:{' '}
+            <Text style={s.balVal}>
+              {balance.isSuccess
+                ? `${fromRaw(balance.data.raw, inDec, 6)} ${baseSym}`
+                : balance.isError
+                  ? 'unavailable · tap to retry'
+                  : 'loading…'}
+            </Text>
+            {balance.isSuccess && basePx ? <Text style={s.sub}> ≈ {fmtUsd((Number(balance.data.raw) / 10 ** inDec) * basePx)}</Text> : null}
+          </Text>
+        </Pressable>
+      ) : (
+        <Text style={s.sub}>Your wallet opens to connect, then to approve. One flow.</Text>
+      )}
 
       <GradientButton
         label={noBalance ? `No ${report.symbol} to sell` : owner ? `${bull ? 'Bull' : 'Bear'} ${report.symbol}` : `Connect & ${bull ? 'Bull' : 'Bear'}`}
@@ -228,4 +243,6 @@ const s = StyleSheet.create({
   okBox: { flexDirection: 'row', gap: 6, alignItems: 'center' },
   ok: { color: C.ok, fontWeight: '800' },
   fine: { color: C.sub, fontSize: 11 },
+  balRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  balVal: { color: C.text, fontWeight: '900' },
 })
