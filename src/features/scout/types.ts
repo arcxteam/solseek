@@ -82,6 +82,9 @@ export interface JupOrder {
   router: string
   errorCode?: number
   errorMessage?: string
+  priceImpact?: number // percentage points, e.g. -0.1 = -0.1%
+  feeBps?: number
+  routePlan?: { swapInfo: { label: string }; bps?: number; percent?: number }[]
 }
 
 export interface JupExecute {

@@ -15,7 +15,9 @@ import { Chip } from './ui'
 
 const BULL_SOL = ['0.01', '0.05', '0.1', '0.5']
 const BEAR_PCT = ['25', '50', '100']
-const SOL_FEE_RESERVE = 0.01 // keep a little SOL for fees when using "Max" on a Bull
+const SOL_FEE_RESERVE = 0.01 // kept back when using "Max" on a Bull
+// Network fee + a one-time token account (~0.00204 SOL rent) when you buy a token for the first time.
+const MIN_SOL_LEFT = 0.003
 
 const num = (s: string) => {
   const n = Number(s.replace(',', '.'))
@@ -73,6 +75,12 @@ export function TradePanel({ report, mode, onClose }: { report: Report; mode: 'b
   const outUi = quote.data ? Number(BigInt(quote.data.outAmount)) / 10 ** outDec : null
   const outUsd = outUi != null ? outUi * ((bull ? report.priceUsd : solPx.data) ?? 0) || null : null
   const noBalance = !bull && !!owner && balance.isSuccess && balRaw === 0n
+  // Not a SolSeek minimum: Solana itself needs a little SOL left for fees and the token account.
+  const solLeft = bull && balance.isSuccess ? (Number(balRaw) - Number(amount)) / 1e9 : null
+  const lowSol = solLeft != null && amount > 0n && solLeft < MIN_SOL_LEFT && !overBalance
+  // Which DEXes Jupiter picked (Metis splits across Raydium, Orca, Meteora DLMM, …; RFQ = market maker).
+  const venues = [...new Set((quote.data?.routePlan ?? []).map((r) => r.swapInfo?.label).filter(Boolean))].slice(0, 3)
+  const impact = quote.data?.priceImpact
 
   useEffect(() => {
     if (swap.isSuccess) {
@@ -171,6 +179,14 @@ export function TradePanel({ report, mode, onClose }: { report: Report; mode: 'b
       </View>
       {!!equiv && <Text style={s.fine}>{equiv}</Text>}
       {overBalance && <Text style={s.err}>More than your balance.</Text>}
+      {lowSol && (
+        <View style={s.warnBox}>
+          <Ionicons name="information-circle" size={16} color={C.warn} />
+          <Text style={[s.warn, { color: C.warn }]}>
+            Keep about {MIN_SOL_LEFT} SOL after the swap for network fees and the new token account. SolSeek has no minimum trade size.
+          </Text>
+        </View>
+      )}
 
       <View style={[s.quote, { borderLeftColor: accent }]}>
         <Text style={s.sub}>You receive (est.)</Text>
@@ -178,7 +194,13 @@ export function TradePanel({ report, mode, onClose }: { report: Report; mode: 'b
           {quote.isFetching && !quote.data ? '…' : outUi != null ? `${outUi.toLocaleString('en-US', { maximumFractionDigits: 4 })} ${bull ? report.symbol : 'SOL'}` : '—'}
         </Text>
         {outUsd != null && <Text style={s.sub}>≈ {fmtUsd(outUsd)} at CoinGecko price</Text>}
-        {quote.data?.router && <Text style={s.fine}>Best route: {quote.data.router} via Jupiter</Text>}
+        {quote.data?.router && (
+          <Text style={s.fine}>
+            Best route: {venues.length ? venues.join(' + ') : quote.data.router === 'jupiterz' ? 'Jupiter RFQ market maker' : quote.data.router}
+            {` · ${quote.data.router} via Jupiter`}
+            {impact != null && Math.abs(impact) >= 0.01 ? ` · impact ${impact.toFixed(2)}%` : ''}
+          </Text>
+        )}
       </View>
 
       {owner ? (
@@ -217,7 +239,7 @@ export function TradePanel({ report, mode, onClose }: { report: Report; mode: 'b
           <Text style={s.ok}>Confirmed on mainnet. View on Solscan</Text>
         </Pressable>
       )}
-      <Text style={s.fine}>Routed by Jupiter · signed in your wallet with Mobile Wallet Adapter</Text>
+      <Text style={s.fine}>Routed by Jupiter (Metis, RFQ, Dflow and OKX compete for the best price) · signed in your wallet with Mobile Wallet Adapter. Confirm in the wallet within about 30 seconds.</Text>
     </View>
   )
 }

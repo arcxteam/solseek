@@ -94,16 +94,16 @@ export default {
           throw new HttpError(400, 'bad_order_params')
         }
         const q = new URLSearchParams({ inputMint, outputMint, amount, ...(taker ? { taker } : {}) })
-        return passthrough(await fetch(`${JUP}/order?${q}`, { headers: jupHeaders(env) }))
+        return passthrough(await jup(env, `/order?${q}`))
       }
 
       if (req.method === 'POST' && path === '/v1/swap/execute') {
         const body = (await req.json().catch(() => ({}))) as { signedTransaction?: unknown; requestId?: unknown }
         if (typeof body.signedTransaction !== 'string' || typeof body.requestId !== 'string') throw new HttpError(400, 'bad_execute_body')
         return passthrough(
-          await fetch(`${JUP}/execute`, {
+          await jup(env, '/execute', {
             method: 'POST',
-            headers: { ...jupHeaders(env), 'content-type': 'application/json' },
+            headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ signedTransaction: body.signedTransaction, requestId: body.requestId }),
           }),
         )
@@ -122,12 +122,25 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
-function jupHeaders(env: Env): Record<string, string> {
-  return env.JUPITER_API_KEY ? { 'x-api-key': env.JUPITER_API_KEY } : {}
+/**
+ * Jupiter Swap API v2 with your key (secret JUPITER_API_KEY, x-api-key header, higher rate limit).
+ * If the key is rejected or rate-limited, retry once keyless (0.5 req/s) so swaps never break because of the key.
+ * /execute is only retried when the key itself was refused (401/403), never after Jupiter accepted the transaction.
+ */
+async function jup(env: Env, path: string, init: RequestInit = {}) {
+  const base = { ...init, headers: { ...(init.headers as Record<string, string>) } }
+  if (env.JUPITER_API_KEY) {
+    const res = await fetch(`${JUP}${path}`, { ...base, headers: { ...base.headers, 'x-api-key': env.JUPITER_API_KEY } })
+    const retry = res.status === 401 || res.status === 403 || (res.status === 429 && !path.startsWith('/execute'))
+    if (!retry) return res
+    console.log(`jupiter ${path.split('?')[0]}: key got ${res.status}, retrying keyless`)
+  }
+  return fetch(`${JUP}${path}`, base)
 }
 
 async function passthrough(res: Response) {
-  return new Response(await res.text(), { status: res.status, headers: { 'content-type': 'application/json' } })
+  // Orders carry a fresh blockhash: never let anything cache them.
+  return new Response(await res.text(), { status: res.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } })
 }
 
 /** Edge cache for public, non-user-specific GETs. Auth header is not part of the key, so only call after auth checks. */

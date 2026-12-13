@@ -11,7 +11,7 @@
       ],
       "package": "fun.solseek.app",
       "predictiveBackGestureEnabled": false,
-      "versionCode": 202
+      "versionCode": 203
     },
     "experiments": {
       "reactCompiler": true,
@@ -90,6 +90,6 @@
       "favicon": "./assets/images/favicon.png",
       "output": "static"
     },
-    "version": "0.2.2"
+    "version": "0.2.3"
   }
 }

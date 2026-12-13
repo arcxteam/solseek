@@ -49,6 +49,7 @@ export function ScoutHome() {
   const disconnect = (mw as unknown as { disconnect?: () => Promise<void> }).disconnect
   const [showAll, setShowAll] = useState(false)
   const [sheet, setSheet] = useState(false)
+  const [tipOpen, setTipOpen] = useState(false)
   const usedClip = useRef<string | null>(null) // an address already opened from the clipboard is not offered again
 
   const skr = useQuery({ queryKey: ['skr'], queryFn: () => fetchQuotes([SKR_MINT]).then((q) => q[SKR_MINT] ?? null), staleTime: 60_000 })
@@ -166,10 +167,26 @@ export function ScoutHome() {
       </View>
       {err && <Text style={s.err}>{err}</Text>}
 
-      <View style={s.tip}>
+      <Pressable
+        style={s.tip}
+        onPress={() => {
+          tap()
+          setTipOpen((v) => !v)
+        }}
+        accessibilityRole="button"
+      >
         <Ionicons name="bulb" size={16} color={C.lime} />
         <Text style={s.tipText}>Select any address in Telegram or X and tap "Seek token".</Text>
-      </View>
+        <Ionicons name={tipOpen ? 'chevron-up' : 'help-circle-outline'} size={16} color={C.sub} />
+      </Pressable>
+      {tipOpen && (
+        <View style={s.tipBox}>
+          <Text style={s.tipHow}>Check a token without leaving the chat</Text>
+          <Text style={s.tipStep}>1. In Telegram, X, Chrome or any app, long-press a token address (or a pump.fun / DexScreener link) to select it.</Text>
+          <Text style={s.tipStep}>2. In the text menu that pops up, tap ⋮ / More, then “Seek token”.</Text>
+          <Text style={s.tipStep}>3. SolSeek opens straight to that token’s risk verdict. You can also use Share → SolSeek on a link.</Text>
+        </View>
+      )}
 
       {/* Seeker + SKR */}
       <LinearGradient colors={G.seeker} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.seeker}>
@@ -328,6 +345,9 @@ const s = StyleSheet.create({
   err: { color: C.danger },
   tip: { flexDirection: 'row', gap: 8, alignItems: 'center' },
   tipText: { color: C.sub, fontSize: 12, flex: 1 },
+  tipBox: { backgroundColor: C.card, borderRadius: 16, padding: 12, gap: 5, borderWidth: 1, borderColor: `${C.lime}44`, marginTop: -6 },
+  tipHow: { color: C.text, fontWeight: '900', fontSize: 13 },
+  tipStep: { color: C.sub, fontSize: 12, lineHeight: 17 },
   seeker: { borderRadius: 22, padding: 16, gap: 10, borderWidth: 1, borderColor: `${C.purple}66` },
   sub: { color: C.sub, fontSize: 13, lineHeight: 18 },
   small: { color: C.sub, fontSize: 12 },
