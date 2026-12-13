@@ -179,7 +179,7 @@ export default function TokenScreen() {
               <CardTitle
                 icon="analytics"
                 color={up ? C.lime : C.danger}
-                title="48h price"
+                title="24h price"
                 right={
                   point ? (
                     <View style={{ alignItems: 'flex-end' }}>

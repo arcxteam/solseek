@@ -18,7 +18,7 @@ export default function ScanScreen() {
     if (locked.current) return
     const addr = extractAddress(data)
     if (!addr) {
-      setStatus('That QR has no Solana address. Try another.')
+      setStatus('That QR has no Solana token address. Try another one.')
       return
     }
     locked.current = true
@@ -52,7 +52,7 @@ export default function ScanScreen() {
       <View style={s.frame} pointerEvents="none" />
       <View style={[s.bottom, { bottom: insets.bottom + 32 }]}>
         {status === 'Checking token…' && <ActivityIndicator color={C.accent} />}
-        <Text style={s.text}>{status ?? 'Point at a token QR, Solana Pay code or wallet QR'}</Text>
+        <Text style={s.text}>{status ?? 'Point at a token QR, a Solana Pay code or a pump.fun / DexScreener link'}</Text>
         <Pressable onPress={() => router.back()}>
           <Text style={s.cancel}>Cancel</Text>
         </Pressable>

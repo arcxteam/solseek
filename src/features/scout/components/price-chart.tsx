@@ -6,7 +6,7 @@ import { tap } from '../haptics'
 import { C } from '../theme'
 
 /**
- * 48h price line you can touch: press and slide left / right to read the exact price and time at any
+ * 24h price line (15-minute candles) you can touch: press and slide left / right to read the exact price and time at any
  * point (crosshair + dot + label). Lift your finger and it snaps back to the live price.
  * onScrub(true/false) lets the parent ScrollView stop scrolling while the finger is on the chart.
  */

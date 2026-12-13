@@ -13,7 +13,7 @@ import { GradientButton } from './buttons'
 import { toast } from './toast'
 import { Chip } from './ui'
 
-const BULL_SOL = ['0.01', '0.05', '0.1', '0.5']
+const BULL_SOL = ['0.01', '0.05', '0.1'] // 3 chips, same as Bear (25 / 50 / 100%)
 const BEAR_PCT = ['25', '50', '100']
 const SOL_FEE_RESERVE = 0.01 // kept back when using "Max" on a Bull
 // Network fee + a one-time token account (~0.00204 SOL rent) when you buy a token for the first time.

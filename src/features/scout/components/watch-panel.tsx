@@ -66,7 +66,7 @@ export function WatchPanel({ report, onClose }: { report: Report; onClose: () =>
       <ToggleRow icon="trending-up" color={C.lime} label="Price rises above" hint="Take-profit alert" value={aboveOn} onChange={setAboveOn} />
       {aboveOn && <TextInput value={above} onChangeText={setAbove} keyboardType="decimal-pad" placeholder="USD" placeholderTextColor={C.sub} style={s.input} />}
 
-      <ToggleRow icon="trending-down" color={C.blue} label="Price falls below" hint="Stop-loss alert" value={belowOn} onChange={setBelowOn} />
+      <ToggleRow icon="trending-down" color={C.orange} label="Price falls below" hint="Stop-loss alert" value={belowOn} onChange={setBelowOn} />
       {belowOn && <TextInput value={below} onChangeText={setBelow} keyboardType="decimal-pad" placeholder="USD" placeholderTextColor={C.sub} style={s.input} />}
 
       <ToggleRow icon="water" color={C.purple} label="Rug alarm" hint="Liquidity drains from the pools" value={rugOn} onChange={setRugOn} />

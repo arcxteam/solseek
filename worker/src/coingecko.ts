@@ -35,7 +35,8 @@ export async function getReport(env: Env, address: string, deep: boolean): Promi
     cg(env, `${base}/top_holders`, deep ? { holders: 40, include_pnl_details: true } : {}),
     cg(env, `${base}/pools`, { include: 'dex', page: 1 }),
     cg(env, `${base}/trades`),
-    cg(env, `${base}/ohlcv/hour`, { aggregate: 1, limit: 48 }),
+    // 24h chart at 15-minute candles (smoother to scrub). Empty intervals are skipped by the API, so we fetch extra and cut to 24h below.
+    cg(env, `${base}/ohlcv/minute`, { aggregate: 15, limit: 200 }),
   ])
   if (token.status === 'rejected') throw token.reason
   const t = token.value?.data?.attributes
@@ -95,10 +96,13 @@ export async function getReport(env: Env, address: string, deep: boolean): Promi
     for (const h of holderList) h.skr = names[h.address] ?? null
   }
 
-  // Chart (ascending)
-  const chart: [number, number][] = (settled(ohlcv)?.data?.attributes?.ohlcv_list ?? [])
+  // Chart (ascending), last 24 hours. Thin tokens with few trades keep their last points so the line still draws.
+  const candles: [number, number][] = (settled(ohlcv)?.data?.attributes?.ohlcv_list ?? [])
     .map((c: number[]) => [c[0], c[4]] as [number, number])
     .sort((a: [number, number], b: [number, number]) => a[0] - b[0])
+  const since = Math.floor(Date.now() / 1000) - 24 * 3600
+  const day = candles.filter((c) => c[0] >= since)
+  const chart: [number, number][] = day.length >= 2 ? day : candles.slice(-2)
 
   const launch = i.launchpad_details
   const partial: Omit<Report, 'risk'> = {
