@@ -4,12 +4,12 @@
 
 ![SolSeek](docs/store/banner-1200x600.png)
 
-📱 **APK Android:** [latest release](../../releases/latest) · 🎬 **Demo Video:** <https://youtu.be/ywRtdQsIiX4?si=CMtFeHyIn77CYcp6> · 🛰️ **API proxy:** Cloudflare Worker with our domain in `/worker`
+📱 **APK Android:** [latest release](../../releases/latest) · 🎬 **Demo Video:** <https://youtu.be/ywRtdQsIiX4> · 🛰️ **API proxy:** Cloudflare Worker with our domain in `/worker`
 
 ## What is SolSeek?
 
 SolSeek is a pocket Solana verdict scanner before you ape. Point it at a token (scan a QR, paste a pump.fun / DexScreener link, or select any address
-in Telegram or X and tap **"Seek-Scan"**) and in a few seconds you get a 0–100 risk verdict with the reasons written as short
+in Telegram or X and tap **"Seek token"**) and in a few seconds you get a 0–100 risk verdict with the reasons written as short
 sentences: *"Supply can still be minted"*, *"Top 10 wallets hold 68%"*, *"Heavy selling in the last hour"*. Every number comes from
 CoinGecko and GeckoTerminal onchain data.
 
@@ -207,7 +207,7 @@ repo secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KE
 APK is signed with the debug key.
 
 ## Honest limits
-- The banner is an illustration. All screenshots in `docs/screens/` and the demo video are recorded on a real phone running the release APK.
+- The banner and all screenshots in `docs/screens/` are real screens from the release APK on a phone (only framed and resized), and so is the demo video.
 - SolSeek uses **Mobile Wallet Adapter** (via `@wallet-ui/react-native-kit`) for every wallet action. It does **not** use the separate
   Seeker Connect SDK; on a Seeker, MWA connects to the Seeker's built-in wallet.
 - Background checks run at Android's minimum interval of about 15 minutes. Checks are near-real-time
