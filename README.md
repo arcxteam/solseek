@@ -4,7 +4,7 @@
 
 ![SolSeek](docs/store/banner-1200x600.png)
 
-📱 **APK Android:** [latest release](../../releases/latest) · 🎬 **Demo (3 min):** <VIDEO_LINK> · 🛰️ **API proxy:** Cloudflare Worker with our domain in `/worker`
+📱 **APK Android:** [latest release](../../releases/latest) · 🎬 **Demo Video:** <https://youtu.be/ywRtdQsIiX4?si=CMtFeHyIn77CYcp6> · 🛰️ **API proxy:** Cloudflare Worker with our domain in `/worker`
 
 ## What is SolSeek?
 
@@ -30,12 +30,12 @@ opening several explorers and dashboards on a small screen, so most people skip 
 | See your own bags | **Portfolio** tab: holdings, 24h change and PnL of the connected wallet, each token one tap from its risk verdict |
 | Warn your friends | **Share verdict:** image + summary + a live verdict link, optionally signed by your wallet as proof of who checked it |
 
-> Built for the Superteam Earn **Long Tail: Seeker Mobile Apps with CoinGecko Data** track.
+## Built for the Superteam Earn **Long Tail: Seeker Mobile Apps with CoinGecko Data** track.
 > Started from the official `expo-kit-wallet` template (`npx solana-mobile@latest create`).
 
-| Risk verdict | Signed verdict + share | Markets: Top Solana | Rug alarm push alert |
+| Risk verdict | Signed verdict + share live | Markets: top Solana | Rug alarm push alert |
 |---|---|---|---|
-| ![](docs/screens/overview-verdict.jpg) | ![](docs/screens/live-verdict-link.jpg) | ![](docs/screens/top-solana-market.jpg) | ![](docs/screens/solseek-notify-alerts.jpg) |
+| ![](docs/screens/overview-verdict.jpg) | ![](docs/screens/share-verdict-live.jpg) | ![](docs/screens/top-solana-market.jpg) | ![](docs/screens/solseek-notify-alerts.jpg) |
 
 <details>
 <summary><b>More screens</b> (12 more, all from the release APK on a real phone)</summary>
